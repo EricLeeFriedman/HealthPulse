@@ -56,6 +56,7 @@ public partial class TodayViewModel : ObservableObject
     public ISettingsStore Settings;
     public IReminderPlatform Reminders;
     bool loading;
+    readonly DayRollover rollover = new(DateTime.Now);
 
     public TodayViewModel(ITrackerStore store, WeatherService weather, HealthExportService exporter, ErrorLog errors,
         ISettingsStore settings, IReminderPlatform reminders)
@@ -550,12 +551,18 @@ public partial class TodayViewModel : ObservableObject
         if (!loading) _ = LoadAsync();
     }
 
+    /// <summary>
+    /// Loads the day shown, first moving to today if the calendar day changed while the app sat in the background
+    /// (otherwise yesterday's food, supplements and checklist would still be on screen the next morning).
+    /// </summary>
     public async Task LoadAsync()
     {
         if (loading) return;
         loading = true;
         try
         {
+            var dayToShow = rollover.DayToShow(Date, DateTime.Now);
+            if (dayToShow != Date) Date = dayToShow;
             var day = DateOnly.FromDateTime(Date);
             await LoadPlanAsync(day);
             MobilityLabel = day.DayOfWeek == DayOfWeek.Sunday ? "Sunday mobility routine done" : "Mobility routine done";
