@@ -15,6 +15,12 @@ public interface IExportDestination
     /// <summary>Copies a meal photo into the export's photo folder (once per name). Returns its file id.</summary>
     Task<string> UploadPhotoAsync(string name, byte[] content, string mimeType) =>
         throw new NotSupportedException("This export destination can't store photos.");
+
+    /// <summary>The export already at the destination (from another phone, say), or null when there is none.</summary>
+    Task<string?> ReadExportAsync() => Task.FromResult<string?>(null);
+
+    /// <summary>Downloads a file the app stored next to the export (a meal photo); null when it's gone.</summary>
+    Task<byte[]?> DownloadAsync(string fileId) => Task.FromResult<byte[]?>(null);
 }
 
 public class UnsupportedExportDestination : IExportDestination

@@ -48,6 +48,7 @@
     <Compile Include="..\..\Services\FrequentFoods.cs" Link="App\FrequentFoods.cs" />
     <Compile Include="..\..\Services\WaterLog.cs" Link="App\WaterLog.cs" />
     <Compile Include="..\..\Services\MealPhotos.cs" Link="App\MealPhotos.cs" />
+    <Compile Include="..\..\Services\ExportRestore.cs" Link="App\ExportRestore.cs" />
   </ItemGroup>
 
   <ItemGroup>

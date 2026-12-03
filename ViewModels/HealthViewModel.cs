@@ -12,14 +12,18 @@ public partial class HealthViewModel : ObservableObject
     public IExportDestination Destination;
     public HealthExportService Exporter;
     public ErrorLog Errors;
+    public ITrackerStore Trackers;
+    public IMigraineService Migraines;
 
     public HealthViewModel(IHealthDataService healthData, IExportDestination destination,
-        HealthExportService exporter, ErrorLog errors)
+        HealthExportService exporter, ErrorLog errors, ITrackerStore trackers, IMigraineService migraines)
     {
         HealthData = healthData;
         Destination = destination;
         Exporter = exporter;
         Errors = errors;
+        Trackers = trackers;
+        Migraines = migraines;
         Exporter.StatusChanged += status => MainThread.BeginInvokeOnMainThread(() =>
         {
             ProgressText = status;
@@ -153,6 +157,9 @@ public partial class HealthViewModel : ObservableObject
         {
             if (await Destination.ChooseDestinationAsync(HealthExportService.FileName))
             {
+                // On a new phone the Drive export still holds the old phone's history: offer it
+                // before the first export from this phone replaces the file.
+                await OfferDriveRestoreAsync();
                 var error = await Exporter.ExportNowAsync();
                 if (error != null)
                     await Shell.Current.DisplayAlertAsync("Export failed", error, "OK");
@@ -202,6 +209,111 @@ public partial class HealthViewModel : ObservableObject
             File = new ShareFile(path)
         });
     });
+
+    /// <summary>Restores from the Drive export (when signed in) or from a file the person picks.</summary>
+    [RelayCommand]
+    Task RestoreAsync() => RunAsync("Restore", async () =>
+    {
+        const string fromDrive = "My Drive export";
+        const string fromFile = "Pick a file…";
+        var source = fromFile;
+        if (IsSignedIn)
+        {
+            var choice = await Shell.Current.DisplayActionSheetAsync("Restore history from", "Cancel", null, fromDrive, fromFile);
+            if (choice is not (fromDrive or fromFile)) return;
+            source = choice;
+        }
+
+        string? json;
+        string name;
+        if (source == fromDrive)
+        {
+            IsBusy = true;
+            try { json = await Destination.ReadExportAsync(); }
+            finally { IsBusy = false; }
+            name = "your Drive export";
+            if (json == null)
+            {
+                await Shell.Current.DisplayAlertAsync("No export found",
+                    $"There's no {DriveExportDestination.DrivePath} in this Google account.", "OK");
+                return;
+            }
+        }
+        else
+        {
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Pick a HealthPulse export (.json)" });
+            if (file == null) return;
+            await using var stream = await file.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            json = await reader.ReadToEndAsync();
+            name = file.FileName;
+        }
+        await ConfirmAndRestoreAsync(json, name);
+    });
+
+    async Task OfferDriveRestoreAsync()
+    {
+        try
+        {
+            var json = await Destination.ReadExportAsync();
+            if (json == null) return;
+            if (await ExportRestore.HasLoggedDataAsync(Trackers, Migraines, DateOnly.FromDateTime(DateTime.Today))) return;
+            await ConfirmAndRestoreAsync(json, "your Drive export",
+                declineNote: "\n\nIf you skip it, this phone's first export replaces that file. Drive keeps earlier versions for 30 days.");
+        }
+        catch (FormatException)
+        {
+            // Not an export this version can read; the sign-in goes on as before.
+        }
+    }
+
+    async Task ConfirmAndRestoreAsync(string json, string name, string declineNote = "")
+    {
+        var backup = ExportRestore.Parse(json);
+        if (backup.IsEmpty)
+        {
+            if (!string.IsNullOrEmpty(declineNote)) return;
+            await Shell.Current.DisplayAlertAsync("Nothing to restore", $"{name} has no check-ins, meals, workouts or migraines.", "OK");
+            return;
+        }
+        var when = backup.ExportedAtUtc is { } at ? $" from {at.ToLocalTime():ddd MMM d, h:mm tt}" : "";
+        var range = backup.From is { } from && backup.To is { } to ? $" ({from:MMM d} to {to:MMM d})" : "";
+        if (!await Shell.Current.DisplayAlertAsync("Restore your history?",
+                $"{char.ToUpper(name[0])}{name[1..]}{when} has {backup.Describe()}{range}. Add them to this phone? "
+                + "Anything already on this phone stays as it is. Sleep, steps and heart rate come from Health Connect, "
+                + "and progress photos stay on the old phone." + declineNote,
+                "Restore", "Skip"))
+            return;
+
+        IsBusy = true;
+        ProgressText = "Restoring…";
+        RestoreResult result;
+        try
+        {
+            result = await ExportRestore.RestoreAsync(Trackers, Migraines, backup,
+                Destination.HasDestination ? FetchMealPhotoAsync : null);
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressText = "";
+        }
+        foreach (var problem in result.Problems)
+            Errors.Record("Restore", new InvalidOperationException(problem));
+        await Shell.Current.DisplayAlertAsync("Restored", result.Summary(), "OK");
+    }
+
+    async Task<string?> FetchMealPhotoAsync(FoodEntry entry)
+    {
+        var bytes = await Destination.DownloadAsync(entry.PhotoDriveId!);
+        if (bytes == null || bytes.Length == 0) return null;
+        Directory.CreateDirectory(TodayViewModel.MealPhotoFolder);
+        var extension = Path.GetExtension(entry.PhotoName ?? "");
+        var path = Path.Combine(TodayViewModel.MealPhotoFolder,
+            $"{Guid.NewGuid():N}{(string.IsNullOrEmpty(extension) ? ".jpg" : extension.ToLowerInvariant())}");
+        await File.WriteAllBytesAsync(path, bytes);
+        return path;
+    }
 
     [RelayCommand]
     void ClearErrors()

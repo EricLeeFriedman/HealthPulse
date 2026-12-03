@@ -34,6 +34,8 @@
                             <Button Grid.Column="1" Text="Share…" Style="{StaticResource SecondaryButton}"
                                     Command="{Binding ShareExportCommand}" />
                         </Grid>
+                        <Button Text="Restore history from an export…" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding RestoreCommand}" />
                         <Button Text="Sign out of Google" BackgroundColor="Transparent" TextColor="#6B7280"
                                 Command="{Binding SignOutCommand}" IsVisible="{Binding IsSignedIn}" />
                     </VerticalStackLayout>
