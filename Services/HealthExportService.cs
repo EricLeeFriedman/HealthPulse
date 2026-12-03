@@ -263,6 +263,7 @@ public class HealthExportService
                 meals = dayFood.Count > 0
                     ? dayFood.Select(f => new
                     {
+                        id = f.Id,
                         time = f.Time.ToString("HH:mm", CultureInfo.InvariantCulture),
                         text = f.Text,
                         portion = FoodLog.FindPortion(f.Portion)?.Name,
@@ -362,6 +363,7 @@ public class HealthExportService
             strength = Strength(workouts, to),
             measurements = measurements.Select(m => new
             {
+                id = m.Id,
                 date = m.Date,
                 waistInches = m.WaistInches,
                 weightLbs = m.WeightLbs,
@@ -370,6 +372,7 @@ public class HealthExportService
             }),
             fitnessTests = tests.Select(t => new
             {
+                id = t.Id,
                 date = t.Date,
                 toeTouchInches = t.ToeTouchInches,
                 pushUps = t.PushUps,

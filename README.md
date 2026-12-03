@@ -23,6 +23,16 @@ Each push to `main` builds an APK in GitHub Actions and publishes it as a [relea
 
 Updates install over the old version as long as the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` Actions secrets stay the same.
 
+## Moving to a new phone
+
+Everything you log lives on the phone, and the Drive export is the backup. To bring it to a new phone:
+
+1. Install HealthPulse on the new phone (step 1 above) and connect Health Connect.
+2. **Health** tab → **Sign in with Google** with the same account. Before its first export, the app finds the old phone's `healthpulse-export.json` and offers to restore it. Tap **Restore**.
+3. Or, any time: **Restore history from an export…** and pick **My Drive export** or a saved export file.
+
+Restoring brings back check-ins, meals (with their photos from Drive), workouts with sets, migraines, waist and weight, fitness tests, weather and day swaps from the export's last 90 days. It only adds: anything already on the new phone stays, and restoring twice adds nothing. Sleep, steps and heart rate come back from Health Connect, not the export. Progress photos never leave the phone, so copy them yourself if you want them.
+
 ## Google Cloud setup (one time)
 
 Google sign-in needs an OAuth client in a Google Cloud project owned by the Drive account:

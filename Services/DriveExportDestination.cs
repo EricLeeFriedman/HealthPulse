@@ -101,6 +101,45 @@ public class DriveExportDestination : IExportDestination
                ?? await drive.CreateBinaryFileAsync(token, photoFolderId, name, content, mimeType);
     }
 
+    /// <summary>
+    /// Reads My Drive/HealthPulse/healthpulse-export.json as it is now, before this phone writes over it,
+    /// so a new phone can restore what the old one exported.
+    /// </summary>
+    public async Task<string?> ReadExportAsync()
+    {
+        if (!HasDestination)
+            throw new InvalidOperationException("Sign in with Google first.");
+        var bytes = await WithTokenAsync(async token =>
+        {
+            var folderId = await drive.FindAsync(token, FolderName, null, GoogleDriveClient.FolderMimeType);
+            if (folderId == null) return null;
+            var fileId = await drive.FindAsync(token, HealthExportService.FileName, folderId, null);
+            return fileId == null ? null : await drive.DownloadAsync(token, fileId);
+        });
+        return bytes == null ? null : System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    public Task<byte[]?> DownloadAsync(string fileId)
+    {
+        if (!HasDestination)
+            throw new InvalidOperationException("Sign in with Google first.");
+        return WithTokenAsync(token => drive.DownloadAsync(token, fileId));
+    }
+
+    async Task<T> WithTokenAsync<T>(Func<string, Task<T>> action)
+    {
+        var token = await auth.GetAccessTokenAsync(interactive: false);
+        try
+        {
+            return await action(token);
+        }
+        catch (GoogleDriveClient.DriveUnauthorizedException)
+        {
+            await auth.InvalidateAsync(token);
+            return await action(await auth.GetAccessTokenAsync(interactive: false));
+        }
+    }
+
     public async Task WriteAsync(string content)
     {
         if (!HasDestination)

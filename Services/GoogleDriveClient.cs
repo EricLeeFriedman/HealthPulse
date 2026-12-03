@@ -133,6 +133,20 @@ public class GoogleDriveClient
         return true;
     }
 
+    /// <summary>Downloads a file's contents. Returns null if the file no longer exists.</summary>
+    public async Task<byte[]?> DownloadAsync(string token, string fileId)
+    {
+        using var response = await SendAsync(() =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, $"{Api}/files/{Uri.EscapeDataString(fileId)}?alt=media");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return request;
+        });
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(response);
+        return await response.Content.ReadAsByteArrayAsync();
+    }
+
     async Task<JsonDocument> SendJsonAsync(HttpMethod method, string url, string token, Func<HttpContent>? content = null)
     {
         using var response = await SendAsync(() =>
