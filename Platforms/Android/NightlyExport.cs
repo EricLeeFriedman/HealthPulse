@@ -78,6 +78,8 @@ public class NightlyExportJobService : JobService
         var services = IPlatformApplication.Current?.Services;
         try
         {
+            if (services?.GetService<RemoteLog>() is { } remoteLog)
+                await remoteLog.CollectAsync();
             var exporter = services?.GetService<HealthExportService>();
             if (exporter != null)
                 await exporter.ExportIfDueAsync(force: true);

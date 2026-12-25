@@ -14,9 +14,11 @@ public partial class HealthViewModel : ObservableObject
     public ErrorLog Errors;
     public ITrackerStore Trackers;
     public IMigraineService Migraines;
+    public RemoteLog RemoteLog;
 
     public HealthViewModel(IHealthDataService healthData, IExportDestination destination,
-        HealthExportService exporter, ErrorLog errors, ITrackerStore trackers, IMigraineService migraines)
+        HealthExportService exporter, ErrorLog errors, ITrackerStore trackers, IMigraineService migraines,
+        RemoteLog remoteLog)
     {
         HealthData = healthData;
         Destination = destination;
@@ -24,6 +26,7 @@ public partial class HealthViewModel : ObservableObject
         Errors = errors;
         Trackers = trackers;
         Migraines = migraines;
+        RemoteLog = remoteLog;
         Exporter.StatusChanged += status => MainThread.BeginInvokeOnMainThread(() =>
         {
             ProgressText = status;
@@ -48,8 +51,58 @@ public partial class HealthViewModel : ObservableObject
     public bool IsSignedOut => !IsSignedIn;
     partial void OnIsSignedInChanged(bool value) => OnPropertyChanged(nameof(IsSignedOut));
 
+    [ObservableProperty] public partial string GeminiStatus { get; set; } = "";
+    [ObservableProperty] public partial string GeminiAddress { get; set; } = "";
+    [ObservableProperty] public partial string GeminiKey { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGeminiDisconnected))]
+    public partial bool IsGeminiConnected { get; set; }
+    public bool IsGeminiDisconnected => !IsGeminiConnected;
+
+    void RefreshGemini()
+    {
+        IsGeminiConnected = RemoteLog.IsConnected;
+        GeminiStatus = IsGeminiConnected
+            ? RemoteLog.Status
+            : "Log food, water and caffeine by talking to Gemini. Set up your log server first, then enter its address and key.";
+    }
+
+    [RelayCommand]
+    Task ConnectGeminiAsync() => UiActions.RunAsync(Errors, "Connecting to the log server", async () =>
+    {
+        try
+        {
+            await RemoteLog.ConnectAsync(GeminiAddress, GeminiKey);
+            GeminiKey = "";
+        }
+        finally
+        {
+            RefreshGemini();
+        }
+    });
+
+    [RelayCommand]
+    async Task CheckGeminiAsync()
+    {
+        GeminiStatus = "Checking…";
+        var added = await RemoteLog.CollectAsync();
+        RefreshGemini();
+        if (RemoteLog.LastError == null)
+            GeminiStatus = added == 0 ? "Connected. Nothing new." : $"Added {added} {(added == 1 ? "entry" : "entries")} to your log.";
+    }
+
+    [RelayCommand]
+    async Task DisconnectGeminiAsync()
+    {
+        if (!await Shell.Current.DisplayAlertAsync("Disconnect Gemini logging?",
+                "The app stops picking up entries. What's already in your log stays.", "Disconnect", "Cancel")) return;
+        RemoteLog.Disconnect();
+        RefreshGemini();
+    }
+
     public async Task LoadAsync()
     {
+        RefreshGemini();
         if (IsBusy) return;
         IsBusy = true;
         try

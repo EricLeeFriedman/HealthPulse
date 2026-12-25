@@ -49,6 +49,7 @@
     <Compile Include="..\..\Services\WaterLog.cs" Link="App\WaterLog.cs" />
     <Compile Include="..\..\Services\MealPhotos.cs" Link="App\MealPhotos.cs" />
     <Compile Include="..\..\Services\ExportRestore.cs" Link="App\ExportRestore.cs" />
+    <Compile Include="..\..\Services\RemoteLog.cs" Link="App\RemoteLog.cs" />
   </ItemGroup>
 
   <ItemGroup>

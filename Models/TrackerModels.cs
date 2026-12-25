@@ -230,6 +230,13 @@ public class WeatherDay
     public DateTime FetchedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>The id of an entry already picked up from the Gemini log server, so it's never added twice.</summary>
+public class CollectedEntry
+{
+    [PrimaryKey]
+    public string Id { get; set; } = "";
+}
+
 /// <summary>A free-text meal or snack entry, e.g. "3 eggs, toast, big latte".</summary>
 public class FoodEntry
 {

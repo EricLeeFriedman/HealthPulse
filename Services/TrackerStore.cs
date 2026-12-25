@@ -35,6 +35,12 @@ public interface ITrackerStore
     Task SaveFoodAsync(FoodEntry entry);
     Task DeleteFoodAsync(string id);
 
+    /// <summary>
+    /// Adds an entry logged through Gemini to the day of <paramref name="time"/> (local).
+    /// Returns false, changing nothing, when that entry was added before.
+    /// </summary>
+    Task<bool> AddRemoteEntryAsync(RemoteEntry entry, DateTime time);
+
     /// <summary>Day swaps with dates in the range.</summary>
     Task<List<PlanSwap>> GetPlanSwapsAsync(DateOnly from, DateOnly to);
     Task SavePlanSwapsAsync(IEnumerable<PlanSwap> swaps);
@@ -71,6 +77,7 @@ public class LocalTrackerStore : ITrackerStore
             await Database.CreateTableAsync<WeatherDay>();
             await Database.CreateTableAsync<FoodEntry>();
             await Database.CreateTableAsync<PlanSwap>();
+            await Database.CreateTableAsync<CollectedEntry>();
             initialized = true;
         }
         finally
@@ -268,6 +275,46 @@ public class LocalTrackerStore : ITrackerStore
     {
         await InitAsync();
         await Database.DeleteAsync<FoodEntry>(id);
+    }
+
+    public async Task<bool> AddRemoteEntryAsync(RemoteEntry entry, DateTime time)
+    {
+        await InitAsync();
+        var added = false;
+        // All in one transaction: either the log has the entry and remembers it, or neither.
+        await Database.RunInTransactionAsync(connection =>
+        {
+            if (connection.Find<CollectedEntry>(entry.Id) != null) return;
+            var date = DateOnly.FromDateTime(time);
+            var key = DailyCheckIn.Key(date);
+            var checkIn = connection.Find<DailyCheckIn>(key) ?? new DailyCheckIn { Date = key };
+            switch (entry.Kind)
+            {
+                case RemoteEntry.Food:
+                    var food = new FoodEntry { Id = entry.Id, Time = time, Text = (entry.Text ?? "").Trim(), Count = entry.Amount };
+                    FoodLog.Validate(food);
+                    connection.Insert(food);
+                    var (start, end) = (Start(date), End(date));
+                    FoodLog.ApplyTo(checkIn, connection.Table<FoodEntry>().Where(f => f.Time >= start && f.Time < end).ToList());
+                    break;
+                case RemoteEntry.Water:
+                    WaterLog.Set(checkIn, WaterLog.Add(WaterLog.Ounces(checkIn), entry.Amount));
+                    break;
+                case RemoteEntry.Caffeine:
+                    checkIn.CaffeineCups = Math.Clamp(checkIn.CaffeineCups + entry.Amount, 0, TrackerRules.MaxCaffeineCups);
+                    if (checkIn.LastCaffeineTime == null || checkIn.LastCaffeineTime < time.TimeOfDay)
+                        checkIn.LastCaffeineTime = time.TimeOfDay;
+                    break;
+                default:
+                    throw new ArgumentException($"Unknown kind \"{entry.Kind}\".");
+            }
+            TrackerRules.Validate(checkIn);
+            checkIn.UpdatedAt = DateTime.UtcNow;
+            connection.InsertOrReplace(checkIn);
+            connection.Insert(new CollectedEntry { Id = entry.Id });
+            added = true;
+        });
+        return added;
     }
 
     public async Task<List<PlanSwap>> GetPlanSwapsAsync(DateOnly from, DateOnly to)

@@ -41,6 +41,24 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Gemini logging (test)" Style="{StaticResource CardTitle}" />
+                        <Label Text="{Binding GeminiStatus}" FontSize="14" TextColor="#374151" />
+                        <VerticalStackLayout Spacing="10" IsVisible="{Binding IsGeminiDisconnected}">
+                            <Entry Text="{Binding GeminiAddress}" Placeholder="Server address" Keyboard="Url"
+                                   IsTextPredictionEnabled="False" />
+                            <Entry Text="{Binding GeminiKey}" Placeholder="Key" IsPassword="True" />
+                            <Button Text="Connect" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding ConnectGeminiCommand}" />
+                        </VerticalStackLayout>
+                        <Button Text="Check now" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding CheckGeminiCommand}" IsVisible="{Binding IsGeminiConnected}" />
+                        <Button Text="Disconnect" BackgroundColor="Transparent" TextColor="#6B7280"
+                                Command="{Binding DisconnectGeminiCommand}" IsVisible="{Binding IsGeminiConnected}" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <Border Style="{StaticResource Card}" IsVisible="{Binding HasErrors}"
                         BackgroundColor="#FEF2F2" Stroke="#FCA5A5">
                     <VerticalStackLayout Spacing="8">

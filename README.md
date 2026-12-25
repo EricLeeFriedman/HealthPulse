@@ -9,7 +9,9 @@ A personal Android app (.NET MAUI) that:
 5. **Weather**: hourly sea-level pressure, temperature and humidity from [Open-Meteo](https://open-meteo.com) (free, no key) for the phone's city-level location, summarized per day with the day-over-day change and the biggest 6-hour drop.
 6. **Exports to Google Drive**: after you tap **Sign in with Google**, the app writes the last 90 days to `My Drive/HealthPulse/healthpulse-export.json` every night at 11:45 PM, when you open it (at most every 3 hours), after each migraine change, or when you tap "Export now". Meal photos are copied to `My Drive/HealthPulse/meal-photos/` with the export (each one once, resized to at most 1600 px), so tools reading the export can look at them. Recent app errors are included in the export so problems can be diagnosed remotely.
 
-No health data is stored in this repository. Everything stays on the phone and in your Drive file.
+7. **Logs by voice through Gemini** (optional, a test for food, water and caffeine): tell the Gemini app what you had, and HealthPulse adds it to the day's log the next time it opens or at the nightly export. It needs a small server of your own on Cloudflare's free plan; [server/README.md](server/README.md) has the setup.
+
+No health data is stored in this repository. Everything stays on the phone and in your Drive file, apart from Gemini entries waiting on your own log server to be picked up.
 
 ## Install
 
@@ -49,4 +51,5 @@ Google sign-in needs an OAuth client in a Google Cloud project owned by the Driv
 
 - App: `HealthPulse.csproj` (net10.0-android, min Android 8.0).
 - Tests: `dotnet test tests/HealthPulse.Tests` runs the platform-neutral code (storage, workout plan, check-in rules, weather parsing, export) without MAUI.
+- Gemini log server: `server/`, plain JavaScript with no packages to install. `node --test` in that folder runs its tests.
 - Health Connect code lives in `Platforms/Android/`.
