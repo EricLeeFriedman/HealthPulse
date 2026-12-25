@@ -8,6 +8,7 @@ public static class TrackerRules
 {
     public const int ProteinMinGrams = 120;
     public const int ProteinMaxGrams = 150;
+    public const int MaxCaffeineCups = 20;
 
     public enum ProteinStatus { NotLogged, Below, OnTarget, Above }
 
@@ -33,7 +34,7 @@ public static class TrackerRules
         if (string.IsNullOrWhiteSpace(checkIn.Date)
             || !DateOnly.TryParseExact(checkIn.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             throw new ArgumentException("Check-in needs a date.");
-        if (checkIn.CaffeineCups is < 0 or > 20) throw new ArgumentException("Caffeine must be 0 to 20 cups.");
+        if (checkIn.CaffeineCups is < 0 or > MaxCaffeineCups) throw new ArgumentException($"Caffeine must be 0 to {MaxCaffeineCups} cups.");
         if (checkIn.WaterGlasses < 0 || WaterLog.Ounces(checkIn) is < 0 or > WaterLog.MaxOunces)
             throw new ArgumentException($"Water must be 0 to {WaterLog.MaxOunces} oz.");
         if (checkIn.AlcoholDrinks is < 0 or > 20) throw new ArgumentException("Alcohol must be 0 to 20 drinks.");

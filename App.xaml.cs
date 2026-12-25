@@ -10,12 +10,15 @@ public partial class App : Application
     readonly HealthExportService exporter;
     readonly ILogger<App> logger;
     readonly TodayViewModel today;
+    readonly RemoteLog remoteLog;
 
-    public App(AppShell shell, HealthExportService exporter, ErrorLog errors, ILogger<App> logger, TodayViewModel today)
+    public App(AppShell shell, HealthExportService exporter, ErrorLog errors, ILogger<App> logger, TodayViewModel today,
+        RemoteLog remoteLog)
     {
         InitializeComponent();
         this.shell = shell;
         this.today = today;
+        this.remoteLog = remoteLog;
         this.exporter = exporter;
         this.logger = logger;
         TaskScheduler.UnobservedTaskException += (_, args) =>
@@ -44,6 +47,8 @@ public partial class App : Application
     {
         try
         {
+            // Entries logged through Gemini come in first, so the export has them.
+            await remoteLog.CollectAsync();
             await exporter.ExportIfDueAsync();
         }
         catch (Exception exception)

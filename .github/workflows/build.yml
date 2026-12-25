@@ -19,7 +19,26 @@ env:
   DOTNET_NOLOGO: true
 
 jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the Gemini log server
+        run: node --test
+      - name: Check it bundles for Cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run
+
   build:
+    needs: server
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

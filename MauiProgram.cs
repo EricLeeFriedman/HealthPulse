@@ -46,6 +46,11 @@ public static class MauiProgram
             services.GetRequiredService<ISettingsStore>(),
             services.GetRequiredService<ILocationProvider>(),
             services.GetRequiredService<ILogger<WeatherService>>()));
+        builder.Services.AddSingleton(services => new RemoteLog(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(15) },
+            services.GetRequiredService<ITrackerStore>(),
+            services.GetRequiredService<ISettingsStore>(),
+            services.GetRequiredService<ErrorLog>()));
         builder.Services.AddSingleton<IExportDestination, DriveExportDestination>();
         builder.Services.AddSingleton(services =>
         {

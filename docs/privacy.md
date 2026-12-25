@@ -4,14 +4,14 @@ title: HealthPulse Privacy Policy
 
 # HealthPulse Privacy Policy
 
-_Last updated: November 17, 2026 (check-ins, workouts, measurements, weather)_
+_Last updated: December 25, 2026 (optional Gemini logging)_
 
 HealthPulse ("the app") is a personal, open-source Android app for logging migraines and reviewing them next to health data. This policy explains what data the app uses and where it goes.
 
 ## Summary
 
 - Your data stays on your phone and in **your own** Google Drive.
-- The app has no servers, no accounts of its own, no analytics, no ads, and no third-party SDKs that collect data.
+- The app has no accounts of its own, no analytics, no ads, and no third-party SDKs that collect data. The only server it can use is an optional one you run yourself, for logging through Gemini.
 - The developer never receives your data.
 
 ## Data the app uses
@@ -30,13 +30,15 @@ HealthPulse ("the app") is a personal, open-source Android app for logging migra
 
 **Google account and Google Drive.** If you choose **Sign in with Google**, the app requests only the `drive.file` permission. That lets it create and update files that it made itself, and it cannot see any other files in your Drive. It uses this to create the folder `HealthPulse` in My Drive, write `healthpulse-export.json` and copy any meal photos into `HealthPulse/meal-photos`. The export contains your migraine log, daily health summaries for the last 90 days, and recent app error messages (for troubleshooting). It also reads your Google account email address only to show which account is connected.
 
+**Logging through Gemini (optional, off by default).** If you set up your own log server on Cloudflare and connect Gemini to it, the food, water and caffeine you tell Gemini to log go to Google, which handles them under your Gemini settings, and then to your server. They wait there until the app picks them up over HTTPS, and are then deleted from the server. Gemini can only add entries; it can't read your log. The server's address and your key are kept in the app's private settings. Tap **Disconnect** on the Health tab to stop.
+
 ## How data is used
 
 The data is used only to show you summaries in the app and to write the export file to your Drive. Anything you or tools you choose do with that file afterward is up to you.
 
 ## Sharing
 
-The app does not sell, share, or transfer your data to anyone. Data leaves your phone only when it is sent directly to your own Google Drive over an encrypted (HTTPS) connection to Google's API, and when rounded coordinates are sent to Open-Meteo over HTTPS to fetch weather.
+The app does not sell, share, or transfer your data to anyone. Data leaves your phone only when it is sent directly to your own Google Drive over an encrypted (HTTPS) connection to Google's API, when rounded coordinates are sent to Open-Meteo over HTTPS to fetch weather, and, if you set up Gemini logging, when the app contacts your own log server.
 
 The app's use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. Health Connect data is used only to provide the app's features to you, and is not used for advertising.
 

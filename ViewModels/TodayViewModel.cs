@@ -59,7 +59,7 @@ public partial class TodayViewModel : ObservableObject
     readonly DayRollover rollover = new(DateTime.Now);
 
     public TodayViewModel(ITrackerStore store, WeatherService weather, HealthExportService exporter, ErrorLog errors,
-        ISettingsStore settings, IReminderPlatform reminders)
+        ISettingsStore settings, IReminderPlatform reminders, RemoteLog remoteLog)
     {
         Store = store;
         Weather = weather;
@@ -68,6 +68,57 @@ public partial class TodayViewModel : ObservableObject
         Settings = settings;
         Reminders = reminders;
         remindersOn = DailyReminders.IsEnabled(settings);
+        remoteLog.Added += () => MainThread.BeginInvokeOnMainThread(() => _ = ShowAddedEntriesAsync());
+    }
+
+    /// <summary>The check-in as last read from or written to the store, to tell what was added behind the screen.</summary>
+    DailyCheckIn? stored;
+    bool entriesAddedWhileLoading;
+
+    /// <summary>
+    /// Brings entries just picked up from Gemini onto the screen. Only what they changed is touched,
+    /// so anything ticked but not saved yet stays.
+    /// </summary>
+    async Task ShowAddedEntriesAsync()
+    {
+        if (loading)
+        {
+            entriesAddedWhileLoading = true;
+            return;
+        }
+        try
+        {
+            var day = DateOnly.FromDateTime(Date);
+            if (stored?.Date != DailyCheckIn.Key(day)) return;
+            var latest = await Store.GetCheckInAsync(day);
+            if (loading || stored.Date != latest.Date)
+            {
+                entriesAddedWhileLoading = loading;
+                return;
+            }
+            CaffeineCups = Math.Clamp(CaffeineCups + latest.CaffeineCups - stored.CaffeineCups, 0, TrackerRules.MaxCaffeineCups);
+            if (latest.LastCaffeineTime is { } caffeine && caffeine != stored.LastCaffeineTime)
+            {
+                HasLastCaffeine = true;
+                LastCaffeineTime = caffeine;
+            }
+            WaterOunces = WaterLog.Add(WaterOunces, WaterLog.Ounces(latest) - WaterLog.Ounces(stored));
+            if (latest.FirstMealTime is { } meal && meal != stored.FirstMealTime)
+            {
+                HasFirstMeal = true;
+                FirstMealTime = meal;
+            }
+            if (latest.ProteinGrams != stored.ProteinGrams)
+                ProteinGrams = latest.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
+            stored = latest;
+            await LoadMealsAsync(day);
+            await LoadFrequentFoodsAsync();
+            await RefreshRemindersAsync();
+        }
+        catch (Exception exception)
+        {
+            Errors.Record("Showing Gemini entries", exception);
+        }
     }
 
     bool remindersOn;
@@ -568,6 +619,7 @@ public partial class TodayViewModel : ObservableObject
             MobilityLabel = day.DayOfWeek == DayOfWeek.Sunday ? "Sunday mobility routine done" : "Mobility routine done";
 
             var c = await Store.GetCheckInAsync(day);
+            stored = c;
             CaffeineCups = c.CaffeineCups;
             HasLastCaffeine = c.LastCaffeineTime.HasValue;
             LastCaffeineTime = c.LastCaffeineTime ?? new TimeSpan(12, 0, 0);
@@ -605,6 +657,11 @@ public partial class TodayViewModel : ObservableObject
         finally
         {
             loading = false;
+        }
+        if (entriesAddedWhileLoading)
+        {
+            entriesAddedWhileLoading = false;
+            await ShowAddedEntriesAsync();
         }
     }
 
@@ -711,6 +768,7 @@ public partial class TodayViewModel : ObservableObject
     async Task SaveCheckInAsync(DailyCheckIn checkIn)
     {
         await Store.SaveCheckInAsync(checkIn);
+        stored = checkIn;
         SavedText = $"Saved {DateTime.Now:h:mm tt}";
         _ = Exporter.ExportIfDueAsync();
         await RefreshRemindersAsync();

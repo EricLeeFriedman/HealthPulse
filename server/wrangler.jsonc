@@ -1,0 +1,12 @@
+{
+  // The HealthPulse log server: a Cloudflare Worker with one small SQLite-backed Durable Object.
+  // Both fit in the free plan. Setup steps are in README.md next to this file.
+  "name": "healthpulse-log",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "LOG", "class_name": "LogServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LogServer"] }],
+  "observability": { "enabled": true }
+}
