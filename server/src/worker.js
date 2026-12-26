@@ -98,7 +98,8 @@ async function readJson(request) {
 export class LogServer {
   constructor(ctx, env) {
     this.sql = ctx.storage.sql;
-    this.key = env.LOG_KEY ?? "";
+    // A pasted key can bring a stray space or line break along.
+    this.key = (env.LOG_KEY ?? "").trim();
     this.now = () => Date.now();
     this.sql.exec(`CREATE TABLE IF NOT EXISTS entries (
       id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT, amount INTEGER NOT NULL,
@@ -127,7 +128,7 @@ export class LogServer {
     if (path === "/" && get)
       return ready
         ? messagePage("HealthPulse log server", "Running, and locked with your key.")
-        : setupPage(suggestKey());
+        : setupPage(suggestKey(), this.key.length > 0);
     if (!ready) return json({ error: "not_set_up", error_description: "Set the LOG_KEY secret first." }, 503);
 
     if (get && /^\/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(path))
