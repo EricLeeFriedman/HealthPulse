@@ -29,13 +29,16 @@ code{word-break:break-all;background:#f3f4f6;padding:2px 6px;border-radius:4px}.
 
 export const messagePage = (title, text, status = 200) => page(title, `<p>${escapeHtml(text)}</p>`, status);
 
-export const setupPage = (suggestedKey) =>
+export const setupPage = (suggestedKey, tooShort) =>
   page(
     "Almost ready",
-    `<p>This server needs a private key before it will accept anything. Here is a fresh random one:</p>
+    `<p>${tooShort
+      ? "This server has a <code>LOG_KEY</code>, but it's shorter than 16 characters. Here is a fresh random one:"
+      : "This server can't see a <code>LOG_KEY</code> yet, and needs one before it will accept anything. Here is a fresh random one:"}</p>
 <p><code>${escapeHtml(suggestedKey)}</code></p>
 <p>In Cloudflare, open this Worker's Settings, then Variables and Secrets. Add a <b>Secret</b> named
-<code>LOG_KEY</code> with that value and deploy. Keep a copy: Gemini and HealthPulse will both ask for it.</p>`,
+<code>LOG_KEY</code> with that value and deploy. The variables under Build are a different list, which this server
+can't see. Save a copy of the key first: Cloudflare won't show it again, and Gemini and HealthPulse both ask for it.</p>`,
   );
 
 /** The page where the owner types the key to let Gemini in. */

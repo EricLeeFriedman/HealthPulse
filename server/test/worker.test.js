@@ -198,12 +198,14 @@ test("without a proper key the server only offers one", async () => {
   for (const key of [undefined, "short"]) {
     server = new LogServer({ storage: { sql: server.sql } }, { LOG_KEY: key });
     const html = await (await send("/")).text();
+    assert.match(html, key ? /shorter than 16/ : /can't see a/);
     assert.match(html, /<code>[a-z2-9]{4}(-[a-z2-9]{4}){5}<\/code>/);
     assert.equal((await app("/entries", {}, key ?? "")).status, 503);
     assert.equal((await send("/mcp", { method: "POST" })).status, 503);
   }
-  start();
+  start(` ${KEY}\n`);
   assert.doesNotMatch(await (await send("/")).text(), new RegExp(KEY));
+  assert.equal((await app()).status, 200);
 });
 
 test("protocol errors are answered, not thrown", async () => {
