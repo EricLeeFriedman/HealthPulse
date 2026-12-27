@@ -67,6 +67,7 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
     const string AddressKey = "remote_log_address";
     const string SecretKey = "remote_log_key";
     const string CollectedKey = "remote_log_last_collected";
+    const string HiddenKey = "remote_log_notice_hidden";
 
     readonly SemaphoreSlim gate = new(1, 1);
 
@@ -74,6 +75,24 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
 
     /// <summary>Raised, on any thread, after entries were added to the store.</summary>
     public event Action? Added;
+
+    /// <summary>Raised, on any thread, when <see cref="Notice"/> may have changed.</summary>
+    public event Action? StateChanged;
+
+    /// <summary>What the Today screen should say when Gemini's entries can't get here, or null when all is well.</summary>
+    public string? Notice =>
+        IsConnected
+            ? LastError is { } error ? $"Gemini entries aren't coming in. {error}" : null
+            : settings.GetString(HiddenKey) == null
+                ? "This phone isn't connected to your log server, so what you log by talking to Gemini won't show up here."
+                : null;
+
+    /// <summary>For someone who doesn't use Gemini logging. Connecting brings notices back.</summary>
+    public void HideNotice()
+    {
+        settings.SetString(HiddenKey, "1");
+        StateChanged?.Invoke();
+    }
 
     public string? Address => settings.GetString(AddressKey);
     public bool IsConnected => Address != null && settings.GetString(SecretKey) != null;
@@ -114,6 +133,7 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
         await FetchAsync(parsed, key);
         settings.SetString(AddressKey, parsed);
         settings.SetString(SecretKey, key);
+        settings.SetString(HiddenKey, null);
         return await CollectAsync();
     }
 
@@ -123,6 +143,8 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
         settings.SetString(SecretKey, null);
         settings.SetString(CollectedKey, null);
         LastError = null;
+        // They chose this, so there is nothing to warn about.
+        HideNotice();
     }
 
     /// <summary>Picks up waiting entries and returns how many were added. Never throws: problems go to <see cref="LastError"/>.</summary>
@@ -170,6 +192,7 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
             gate.Release();
         }
         if (added > 0) Added?.Invoke();
+        StateChanged?.Invoke();
         return added;
     }
 

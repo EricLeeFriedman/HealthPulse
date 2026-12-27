@@ -12,6 +12,18 @@
     <ScrollView>
         <VerticalStackLayout Spacing="12" Padding="16,12,16,24">
 
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasGeminiNotice}"
+                    BackgroundColor="#FFFBEB" Stroke="#FCD34D">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Gemini logging" Style="{StaticResource CardTitle}" />
+                    <Label Text="{Binding GeminiNotice}" FontSize="14" TextColor="#78350F" />
+                    <Button Text="Open Gemini settings" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding OpenGeminiSetupCommand}" />
+                    <Button Text="I don't use this" BackgroundColor="Transparent" TextColor="#6B7280"
+                            Command="{Binding HideGeminiNoticeCommand}" IsVisible="{Binding CanHideGeminiNotice}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="6">
                     <Grid ColumnDefinitions="*,Auto">

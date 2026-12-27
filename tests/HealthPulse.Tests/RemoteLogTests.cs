@@ -266,6 +266,31 @@ public sealed class RemoteLogTests : IAsyncLifetime
         Assert.False(log.IsConnected);
     }
 
+    [Fact]
+    public async Task Notice_ShowsWhenEntriesCantArrive()
+    {
+        var changes = 0;
+        log.StateChanged += () => changes++;
+        Assert.Contains("isn't connected", log.Notice);
+        log.HideNotice();
+        Assert.Null(log.Notice);
+
+        await ConnectAsync();
+        Assert.Null(log.Notice);
+        server.Offline = true;
+        await log.CollectAsync();
+        Assert.Contains("Couldn't reach", log.Notice);
+        // Hiding the setup notice doesn't silence a connection that stops working.
+        log.HideNotice();
+        Assert.NotNull(log.Notice);
+        server.Offline = false;
+        await log.CollectAsync();
+        Assert.Null(log.Notice);
+        log.Disconnect();
+        Assert.Null(log.Notice);
+        Assert.Equal(6, changes);
+    }
+
     [Theory]
     [InlineData("healthpulse-log.eric.workers.dev", "https://healthpulse-log.eric.workers.dev")]
     [InlineData(" https://healthpulse-log.eric.workers.dev/mcp ", "https://healthpulse-log.eric.workers.dev")]

@@ -55,6 +55,7 @@ public partial class TodayViewModel : ObservableObject
     public ErrorLog Errors;
     public ISettingsStore Settings;
     public IReminderPlatform Reminders;
+    readonly RemoteLog remoteLog;
     bool loading;
     readonly DayRollover rollover = new(DateTime.Now);
 
@@ -68,8 +69,30 @@ public partial class TodayViewModel : ObservableObject
         Settings = settings;
         Reminders = reminders;
         remindersOn = DailyReminders.IsEnabled(settings);
+        this.remoteLog = remoteLog;
+        RefreshGeminiNotice();
+        remoteLog.StateChanged += () => MainThread.BeginInvokeOnMainThread(RefreshGeminiNotice);
         remoteLog.Added += () => MainThread.BeginInvokeOnMainThread(() => _ = ShowAddedEntriesAsync());
     }
+
+    /// <summary>Says when entries logged through Gemini can't reach this phone; empty when all is well.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGeminiNotice))]
+    public partial string GeminiNotice { get; set; } = "";
+    public bool HasGeminiNotice => GeminiNotice.Length > 0;
+    [ObservableProperty] public partial bool CanHideGeminiNotice { get; set; }
+
+    void RefreshGeminiNotice()
+    {
+        CanHideGeminiNotice = !remoteLog.IsConnected;
+        GeminiNotice = remoteLog.Notice ?? "";
+    }
+
+    [RelayCommand]
+    Task OpenGeminiSetupAsync() => Shell.Current.GoToAsync("//health");
+
+    [RelayCommand]
+    void HideGeminiNotice() => remoteLog.HideNotice();
 
     /// <summary>The check-in as last read from or written to the store, to tell what was added behind the screen.</summary>
     DailyCheckIn? stored;

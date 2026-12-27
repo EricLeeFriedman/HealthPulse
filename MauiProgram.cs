@@ -62,6 +62,7 @@ public static class MauiProgram
                 services.GetRequiredService<ISettingsStore>(),
                 services.GetRequiredService<ILogger<HealthExportService>>())
             {
+                GeminiStatus = () => services.GetRequiredService<RemoteLog>().Status,
                 RecentErrors = () => errors.Recent(DateTime.Now),
                 ExportFailed = exception => errors.Record("Export", exception),
                 Trackers = services.GetRequiredService<ITrackerStore>(),

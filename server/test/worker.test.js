@@ -128,6 +128,19 @@ test("the first version's action still works, and its app isn't handed kinds it 
   assert.deepEqual((await waiting("?kinds=jublia")).map((e) => e.kind), ["jublia"]);
 });
 
+test("Gemini is told when no phone is picking entries up", async () => {
+  const { access_token: token } = await connect();
+  const said = async () => (await call(token, "log_jublia", {})).content[0].text;
+  await app("/entries", {}, "wrong-key-wrong-key");
+  assert.match(await said(), /no phone is connected/);
+  await waiting();
+  assert.match(await said(), /next time it's opened/);
+  clock += 3 * 86_400_000;
+  // Gemini's own access lasts a day, so connect again.
+  const later = (await connect()).access_token;
+  assert.match((await call(later, "log_jublia", {})).content[0].text, /hasn't picked up entries for 3 days/);
+});
+
 test("nothing works without the key or a token", async () => {
   for (const method of ["HEAD", "GET", "POST"]) {
     const response = await send("/mcp", { method });
