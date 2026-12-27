@@ -30,6 +30,9 @@ public class HealthExportService
     /// <summary>Recent app errors to include in the export, so problems are visible remotely.</summary>
     public Func<IReadOnlyList<string>>? RecentErrors { get; set; }
 
+    /// <summary>Whether Gemini's entries are reaching the phone, so a missing connection is visible remotely.</summary>
+    public Func<string>? GeminiStatus { get; set; }
+
     public Action<Exception>? ExportFailed { get; set; }
 
     /// <summary>Time limits for each step, so one stuck call can't hang the export.</summary>
@@ -157,7 +160,7 @@ public class HealthExportService
         IReadOnlyList<string>? healthSteps = null;
         try { healthSteps = HealthData.LastReadSteps; } catch { /* diagnostics only */ }
         return BuildJson(DateTime.UtcNow, TimeZoneInfo.Local.Id, from, today, health, migraines, healthError,
-            errors, trackers, weatherError, healthSteps);
+            errors, trackers, weatherError, healthSteps, GeminiStatus?.Invoke());
     }
 
     static async Task<TrackerExport> ReadTrackersAsync(ITrackerStore store, List<DailyHealthSummary> health,
@@ -186,7 +189,8 @@ public class HealthExportService
         IReadOnlyList<string>? appErrors = null,
         TrackerExport? trackers = null,
         string? weatherError = null,
-        IReadOnlyList<string>? healthSteps = null)
+        IReadOnlyList<string>? healthSteps = null,
+        string? geminiLogging = null)
     {
         var healthByDate = health.ToDictionary(h => h.Date);
         var migraineList = migraines.OrderBy(m => m.StartTime).ToList();
@@ -304,6 +308,7 @@ public class HealthExportService
             healthConnectError = healthError,
             healthConnectSteps = healthSteps is { Count: > 0 } ? healthSteps : null,
             weatherError,
+            geminiLogging,
             appErrors = appErrors is { Count: > 0 } ? appErrors : null,
             notes = "Times are local. sleepHours sums sleep sessions that ended on that date (the night before it). Heart rate values are beats per minute. Pressure is sea-level hPa from Open-Meteo for the phone's coarse location; pressureMaxDrop6hHpa is the biggest 6-hour fall ending that day. Progress photos stay on the phone and are only counted here. meals are free-text food entries with rough portions; count is how many of the item were eaten (1 unless more were logged), so the text describes one and nutrients scale by count. proteinGrams on a meal is the user's own estimate for the whole entry (proteinGramsEach is the estimate for one when count is more than 1). A meal can also have a portion picked from a fixed list (portionSize says what it means, e.g. Medium bowl is about 1.5 to 2 cups), ingredients ticked from chips (main ingredients, not a complete list), and a photo: photo is the path relative to this file's folder (My Drive/HealthPulse/meal-photos/...), and photoDriveFileId is its Google Drive file id. photoPendingUpload means a photo was taken but goes up with the next export. caffeineCups and alcoholDrinks on an entry mark a drink; they are already included in checkIn.caffeineCups and checkIn.alcoholDrinks, so don't add them again. Use the photo, portion and ingredients together with the text to estimate nutrients. Workout sets have rir (reps in reserve, 0 to 3 where 3 means 3 or more) when rated; weights are per dumbbell. strength summarizes each exercise's progression (weight, estimated one-rep max, volume) and the app's next recommendation; strength.rule explains the rule.",
             plan = new

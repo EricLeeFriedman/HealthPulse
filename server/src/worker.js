@@ -14,6 +14,8 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const CODE_LIFE = 5 * MINUTE;
 const ACCESS_LIFE = DAY;
+/** The app looks in every night, so a longer silence means it can't. */
+const APP_SILENCE = 2 * DAY;
 const REFRESH_LIFE = 365 * DAY;
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const SCOPE = "log";
@@ -106,6 +108,7 @@ export class LogServer {
       date TEXT, time TEXT, logged_at INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS grants (
       hash TEXT PRIMARY KEY, kind TEXT NOT NULL, family TEXT NOT NULL, expires INTEGER NOT NULL, data TEXT)`);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY, seen INTEGER NOT NULL)");
   }
 
   async fetch(request) {
@@ -342,8 +345,20 @@ export class LogServer {
       this.sql.exec("INSERT INTO entries (id, kind, text, amount, date, time, logged_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         crypto.randomUUID(), row.kind, row.text, row.amount, row.date, row.time, now);
     return {
-      content: [{ type: "text", text: `Saved to HealthPulse: ${rows.map(describe).join("; ")}. It shows in the app next time it's opened.` }],
+      content: [{ type: "text", text: `Saved to HealthPulse: ${rows.map(describe).join("; ")}. ${this.whenItShows(now)}` }],
     };
+  }
+
+  /** Says plainly when no phone is picking entries up, since the user would otherwise only see nothing arrive. */
+  whenItShows(now) {
+    const [app] = this.sql.exec("SELECT seen FROM app WHERE id = 1").toArray();
+    if (!app)
+      return "IMPORTANT, tell the user: it won't show in the app yet, because no phone is connected to the log server. " +
+        "They can connect it in HealthPulse on the Health tab, under Gemini logging. Saved entries wait until then.";
+    if (now - app.seen > APP_SILENCE)
+      return "IMPORTANT, tell the user: the app hasn't picked up entries for " +
+        `${Math.floor((now - app.seen) / DAY)} days. They should open HealthPulse and check Gemini logging on the Health tab.`;
+    return "It shows in the app next time it's opened.";
   }
 
   // ---- The app -----------------------------------------------------------------------------------------------
@@ -355,6 +370,7 @@ export class LogServer {
   async listEntries(request) {
     const refusal = await this.refuseApp(request);
     if (refusal) return refusal;
+    this.sql.exec("INSERT INTO app (id, seen) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET seen = excluded.seen", this.now());
     // An app that doesn't say what it understands is the first version; it would drop the newer kinds.
     const asked = new URL(request.url).searchParams.get("kinds");
     const kinds = asked ? asked.split(",").slice(0, 50) : FIRST_KINDS;

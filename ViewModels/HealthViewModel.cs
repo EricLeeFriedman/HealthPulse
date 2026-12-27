@@ -64,7 +64,7 @@ public partial class HealthViewModel : ObservableObject
         IsGeminiConnected = RemoteLog.IsConnected;
         GeminiStatus = IsGeminiConnected
             ? RemoteLog.Status
-            : "Log food, drinks, preventatives and Jublia by talking to Gemini. Set up your log server first, then enter its address and key.";
+            : "Log food, drinks, preventatives and Jublia by talking to Gemini. This phone isn't connected yet: enter your log server's address and the key you gave Gemini.";
     }
 
     [RelayCommand]

@@ -234,7 +234,7 @@ public class DriveExportTests
         var migraines = new LocalMigraineService(Path.Combine(Path.GetTempPath(), $"drive-{Guid.NewGuid():N}.db3"));
         var exporter = new HealthExportService(new UnsupportedHealthDataService(), migraines, destination, settings)
         {
-            RecentErrors = () => ["2026-11-17 Crash: boom"]
+            RecentErrors = () => ["2026-11-17 Crash: boom"], GeminiStatus = () => "Not connected."
         };
 
         Assert.Null(await exporter.ExportNowAsync());
@@ -243,6 +243,7 @@ public class DriveExportTests
         using var doc = JsonDocument.Parse(file.Content);
         Assert.Equal(HealthExportService.DefaultDays, doc.RootElement.GetProperty("days").GetArrayLength());
         Assert.Equal("2026-11-17 Crash: boom", doc.RootElement.GetProperty("appErrors")[0].GetString());
+        Assert.Equal("Not connected.", doc.RootElement.GetProperty("geminiLogging").GetString());
         await migraines.Database.CloseAsync();
     }
 }
