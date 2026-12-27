@@ -112,6 +112,7 @@ public static class FoodLog
         if (entry.Text.Trim().Length > MaxTextLength) throw new ArgumentException($"Keep it under {MaxTextLength} characters.");
         if (entry.ProteinGrams is < 0 or > 300) throw new ArgumentException("Protein must be 0 to 300 g.");
         if (entry.CaffeineCups is < 0 or > TrackerRules.MaxCaffeineCups) throw new ArgumentException($"Caffeine must be 0 to {TrackerRules.MaxCaffeineCups} cups.");
+        if (entry.AlcoholDrinks is < 0 or > TrackerRules.MaxAlcoholDrinks) throw new ArgumentException($"Alcohol must be 0 to {TrackerRules.MaxAlcoholDrinks} drinks.");
         if (entry.Quantity is < 1 or > MaxCount) throw new ArgumentException($"How many must be 1 to {MaxCount}.");
         if (!string.IsNullOrWhiteSpace(entry.Portion) && FindPortion(entry.Portion) == null)
             throw new ArgumentException($"Unknown portion \"{entry.Portion}\".");

@@ -309,18 +309,33 @@ public class LocalTrackerStore : ITrackerStore
                 case RemoteEntry.Water:
                     WaterLog.Set(checkIn, WaterLog.Add(WaterLog.Ounces(checkIn), entry.Amount));
                     break;
-                case RemoteEntry.Caffeine:
-                    // It's also listed by name with the day's food, so it's plain what was logged.
+                case RemoteEntry.Caffeine or RemoteEntry.Alcohol or RemoteEntry.CaffeineAlcohol or RemoteEntry.Drink:
+                    var caffeine = entry.Kind is RemoteEntry.Caffeine or RemoteEntry.CaffeineAlcohol;
+                    var alcohol = entry.Kind is RemoteEntry.Alcohol or RemoteEntry.CaffeineAlcohol;
+                    // Listed by name with the day's food, so it's plain what was logged.
                     var drink = new FoodEntry
                     {
-                        Id = entry.Id, Time = time, Count = entry.Amount, CaffeineCups = 1,
+                        Id = entry.Id, Time = time, Count = entry.Amount, CaffeineCups = caffeine ? 1 : 0, AlcoholDrinks = alcohol ? 1 : 0,
                         Text = string.IsNullOrWhiteSpace(entry.Text) ? FoodLog.UnnamedDrink : entry.Text.Trim(),
                     };
                     FoodLog.Validate(drink);
                     connection.Insert(drink);
+                    if (alcohol)
+                        checkIn.AlcoholDrinks = Math.Clamp(checkIn.AlcoholDrinks + entry.Amount, 0, TrackerRules.MaxAlcoholDrinks);
+                    if (!caffeine) break;
                     checkIn.CaffeineCups = Math.Clamp(checkIn.CaffeineCups + entry.Amount, 0, TrackerRules.MaxCaffeineCups);
                     if (checkIn.LastCaffeineTime == null || checkIn.LastCaffeineTime < time.TimeOfDay)
                         checkIn.LastCaffeineTime = time.TimeOfDay;
+                    break;
+                case RemoteEntry.Preventatives:
+                    var taken = (entry.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    checkIn.Riboflavin |= taken.Contains("riboflavin");
+                    checkIn.BComplex |= taken.Contains("b_complex");
+                    checkIn.CoQ10 |= taken.Contains("coq10");
+                    checkIn.Magnesium |= taken.Contains("magnesium");
+                    break;
+                case RemoteEntry.Jublia:
+                    checkIn.Jublia = true;
                     break;
                 default:
                     throw new ArgumentException($"Unknown kind \"{entry.Kind}\".");

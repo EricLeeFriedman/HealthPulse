@@ -11,14 +11,25 @@ public class RemoteEntry
 {
     public const string Food = "food";
     public const string Water = "water";
+    /// <summary>Drinks, by what's in them.</summary>
     public const string Caffeine = "caffeine";
+    public const string Alcohol = "alcohol";
+    public const string CaffeineAlcohol = "caffeine_alcohol";
+    public const string Drink = "drink";
+    /// <summary>The migraine supplements; Text lists which, separated by commas.</summary>
+    public const string Preventatives = "preventatives";
+    public const string Jublia = "jublia";
+
+    /// <summary>Everything this version can add. The server keeps any other kind until the app is updated.</summary>
+    public static IReadOnlyList<string> Kinds { get; } =
+        [Food, Water, Caffeine, Alcohol, CaffeineAlcohol, Drink, Preventatives, Jublia];
 
     public string Id { get; set; } = "";
     /// <summary>One of the constants above.</summary>
     public string Kind { get; set; } = "";
-    /// <summary>What was eaten; only for food.</summary>
+    /// <summary>What it was; for food, drinks and preventatives.</summary>
     public string? Text { get; set; }
-    /// <summary>How many of the food, ounces of water, or caffeinated drinks.</summary>
+    /// <summary>How many of the food or drink, or ounces of water.</summary>
     public int Amount { get; set; } = 1;
     /// <summary>Local date yyyy-MM-dd and time HH:mm, when they were said.</summary>
     public string? Date { get; set; }
@@ -124,7 +135,7 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
             if (Address is not { } address || settings.GetString(SecretKey) is not { } key) return 0;
             var entries = await FetchAsync(address, key);
             var done = new List<string>();
-            foreach (var entry in entries)
+            foreach (var entry in entries.Where(e => RemoteEntry.Kinds.Contains(e.Kind)))
             {
                 try
                 {
@@ -164,7 +175,7 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
 
     async Task<List<RemoteEntry>> FetchAsync(string address, string key)
     {
-        using var response = await SendAsync(HttpMethod.Get, address, "/entries", key);
+        using var response = await SendAsync(HttpMethod.Get, address, "/entries?kinds=" + string.Join(",", RemoteEntry.Kinds), key);
         try
         {
             return (await response.Content.ReadFromJsonAsync<EntryList>())?.Entries ?? [];
