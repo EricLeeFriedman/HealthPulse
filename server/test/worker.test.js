@@ -61,15 +61,15 @@ test("Gemini connects, logs a meal in one call, and the app collects it once", a
   assert.deepEqual(tools.result.tools.map((t) => t.name), ["log_entries"]);
 
   const result = await log(token, [
-    { food: " egg ", count: 2, time: "8:05" }, { caffeine_cups: 1 }, { water_ounces: "16", date: "2026-12-24" },
+    { food: " egg ", count: 2, time: "8:05" }, { caffeine_cups: 1, drink: " americano " }, { water_ounces: "16", date: "2026-12-24" },
   ]);
   assert.ok(!result.isError);
-  assert.match(result.content[0].text, /2 × egg at 08:05; 1 caffeinated drink; 16 oz of water on 2026-12-24/);
+  assert.match(result.content[0].text, /2 × egg at 08:05; 1 caffeinated drink \(americano\); 16 oz of water on 2026-12-24/);
 
   const entries = await waiting();
   assert.deepEqual(entries.map(({ id, ...rest }) => rest), [
     { kind: "food", text: "egg", amount: 2, date: null, time: "08:05", loggedAt: "2026-12-25T18:00:00.000Z" },
-    { kind: "caffeine", text: null, amount: 1, date: null, time: null, loggedAt: "2026-12-25T18:00:00.000Z" },
+    { kind: "caffeine", text: "americano", amount: 1, date: null, time: null, loggedAt: "2026-12-25T18:00:00.000Z" },
     { kind: "water", text: null, amount: 16, date: "2026-12-24", time: null, loggedAt: "2026-12-25T18:00:00.000Z" },
   ]);
   await app("/entries/collected", { method: "POST", body: JSON.stringify({ ids: entries.slice(0, 2).map((e) => e.id) }) });

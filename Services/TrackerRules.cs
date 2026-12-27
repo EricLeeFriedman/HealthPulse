@@ -28,6 +28,23 @@ public static class TrackerRules
         _ => $"On target ({ProteinMinGrams} to {ProteinMaxGrams} g)"
     };
 
+    /// <summary>
+    /// Brings what was added to a day (<paramref name="latest"/>) since it was <paramref name="loaded"/> into an edited copy.
+    /// Only what Gemini entries can change is looked at: caffeine, water and the first meal.
+    /// </summary>
+    public static void MergeAdded(DailyCheckIn edited, DailyCheckIn loaded, DailyCheckIn latest)
+    {
+        edited.CaffeineCups = Math.Clamp(edited.CaffeineCups + latest.CaffeineCups - loaded.CaffeineCups, 0, MaxCaffeineCups);
+        if (latest.LastCaffeineTime != loaded.LastCaffeineTime
+            && (edited.LastCaffeineTime == null || edited.LastCaffeineTime < latest.LastCaffeineTime))
+            edited.LastCaffeineTime = latest.LastCaffeineTime;
+        var water = WaterLog.Ounces(latest) - WaterLog.Ounces(loaded);
+        if (water != 0) WaterLog.Set(edited, WaterLog.Add(WaterLog.Ounces(edited), water));
+        if (latest.FirstMealTime != loaded.FirstMealTime
+            && (edited.FirstMealTime == null || edited.FirstMealTime > latest.FirstMealTime))
+            edited.FirstMealTime = latest.FirstMealTime;
+    }
+
     /// <summary>Throws ArgumentException when a check-in has impossible values.</summary>
     public static void Validate(DailyCheckIn checkIn)
     {

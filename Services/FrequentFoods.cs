@@ -42,7 +42,8 @@ public static partial class FrequentFoods
 
     public static List<FrequentFood> Build(IEnumerable<FoodEntry> entries, int max = MaxItems) =>
         entries
-            .Where(e => !string.IsNullOrWhiteSpace(e.Text))
+            // Drinks carry caffeine that a quick pick wouldn't add, so they stay out.
+            .Where(e => !string.IsNullOrWhiteSpace(e.Text) && !e.IsDrink)
             .GroupBy(e => Key(e.Text))
             .Select(g =>
             {

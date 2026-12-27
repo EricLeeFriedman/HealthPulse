@@ -12,6 +12,7 @@ public static class FoodLog
     public const int MaxIngredients = 20;
     public const int MaxIngredientLength = 40;
     public const int MaxCount = 99;
+    public const string UnnamedDrink = "Caffeinated drink";
     public const string PhotoFolderName = "meal-photos";
 
     /// <summary>
@@ -110,6 +111,7 @@ public static class FoodLog
         if (string.IsNullOrWhiteSpace(entry.Text)) throw new ArgumentException("Describe what you ate.");
         if (entry.Text.Trim().Length > MaxTextLength) throw new ArgumentException($"Keep it under {MaxTextLength} characters.");
         if (entry.ProteinGrams is < 0 or > 300) throw new ArgumentException("Protein must be 0 to 300 g.");
+        if (entry.CaffeineCups is < 0 or > TrackerRules.MaxCaffeineCups) throw new ArgumentException($"Caffeine must be 0 to {TrackerRules.MaxCaffeineCups} cups.");
         if (entry.Quantity is < 1 or > MaxCount) throw new ArgumentException($"How many must be 1 to {MaxCount}.");
         if (!string.IsNullOrWhiteSpace(entry.Portion) && FindPortion(entry.Portion) == null)
             throw new ArgumentException($"Unknown portion \"{entry.Portion}\".");
@@ -117,6 +119,16 @@ public static class FoodLog
         if (ingredients.Count > MaxIngredients) throw new ArgumentException($"Pick at most {MaxIngredients} ingredients.");
         if (ingredients.Any(i => i.Length > MaxIngredientLength))
             throw new ArgumentException($"Keep each ingredient under {MaxIngredientLength} characters.");
+    }
+
+    /// <summary>
+    /// Moves the day's caffeine along when a logged drink's count changes or it's deleted.
+    /// With no caffeine left, the last caffeine time goes too.
+    /// </summary>
+    public static (int Cups, TimeSpan? Last) ChangeCaffeine(int cups, TimeSpan? last, int change)
+    {
+        cups = Math.Clamp(cups + change, 0, TrackerRules.MaxCaffeineCups);
+        return (cups, change < 0 && cups == 0 ? null : last);
     }
 
     /// <summary>A count stepped up or down by one, kept within 1 to <see cref="MaxCount"/>.</summary>
@@ -143,9 +155,11 @@ public static class FoodLog
             checkIn.ProteinGrams = protein;
             changed = true;
         }
-        if (dayEntries.Count > 0)
+        // A coffee isn't the first meal.
+        var meals = dayEntries.Where(e => !e.IsDrink).ToList();
+        if (meals.Count > 0)
         {
-            var first = dayEntries.Min(e => e.Time).TimeOfDay;
+            var first = meals.Min(e => e.Time).TimeOfDay;
             first = new TimeSpan(first.Hours, first.Minutes, 0);
             // Keep an earlier first meal the user set by hand.
             if (checkIn.FirstMealTime == null || checkIn.FirstMealTime > first)
