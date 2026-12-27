@@ -22,7 +22,10 @@ sealed class FakeLogServer : HttpMessageHandler
         Assert.Equal("https://log.example.dev", request.RequestUri!.GetLeftPart(UriPartial.Authority));
         if (request.Headers.Authorization?.Parameter != Key) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         if (request.RequestUri.AbsolutePath == "/entries")
+        {
+            Assert.Contains("jublia", request.RequestUri.Query);
             return Json(Body ?? JsonSerializer.Serialize(new { entries = Waiting }));
+        }
         Assert.Equal("/entries/collected", request.RequestUri.AbsolutePath);
         if (RemoveFails) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         using var sent = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
@@ -143,6 +146,54 @@ public sealed class RemoteLogTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DrinksPreventativesAndJublia_GoWhereTheyBelong()
+    {
+        server.Waiting =
+        [
+            Entry("a", "alcohol", 2, "beer"), Entry("b", "caffeine_alcohol", text: "espresso martini"), Entry("c", "drink", text: "decaf"),
+            Entry("d", "preventatives", 4, "riboflavin,b_complex,coq10,magnesium"), Entry("e", "jublia"),
+            Entry("f", "preventatives", 1, "coq10", date: "2026-12-24"),
+        ];
+        Assert.Equal(6, await ConnectAsync());
+
+        var day = await store.GetCheckInAsync(Day);
+        Assert.Equal((3, 1), (day.AlcoholDrinks, day.CaffeineCups));
+        Assert.True(day.AllSupplementsTaken);
+        Assert.True(day.Jublia);
+        Assert.Null(day.FirstMealTime);
+        var foods = (await store.GetFoodAsync(Day, Day)).Select(f => f.Display).ToHashSet();
+        Assert.True(foods.SetEquals(["🍷 2 × beer", "🍷 espresso martini", "🥤 decaf"]), string.Join("; ", foods));
+        var before = await store.GetCheckInAsync(Day.AddDays(-1));
+        Assert.True(before.CoQ10);
+        Assert.False(before.Magnesium);
+    }
+
+    [Fact]
+    public async Task KindFromANewerServer_StaysThereForAnAppThatKnowsIt()
+    {
+        server.Waiting = [Entry("a", "workout"), Entry("b", "water", 8)];
+        Assert.Equal(1, await ConnectAsync());
+        Assert.Equal(["b"], server.Removed);
+        Assert.Empty(errors.Entries);
+    }
+
+    [Fact]
+    public void Merge_KeepsTicksFromBothSides()
+    {
+        var loaded = new DailyCheckIn { Date = "2026-12-25", Magnesium = true, AlcoholDrinks = 1 };
+        var latest = loaded.Copy();
+        latest.Jublia = latest.CoQ10 = true;
+        latest.AlcoholDrinks = 2;
+        var edited = loaded.Copy();
+        edited.Magnesium = false;
+        edited.Riboflavin = true;
+        TrackerRules.MergeAdded(edited, loaded, latest);
+        Assert.True(edited.Jublia && edited.CoQ10 && edited.Riboflavin);
+        Assert.False(edited.Magnesium);
+        Assert.Equal(2, edited.AlcoholDrinks);
+    }
+
+    [Fact]
     public void RemovingADrink_TakesItsCaffeineAlong()
     {
         TimeSpan? nine = new TimeSpan(9, 0, 0);
@@ -176,7 +227,7 @@ public sealed class RemoteLogTests : IAsyncLifetime
     [Fact]
     public async Task UnusableEntry_IsNotedAndDoesntBlockTheRest()
     {
-        server.Waiting = [Entry("a", "alcohol"), Entry("b", "food", text: " "), Entry("c", "caffeine", 20), Entry("d", "caffeine", 5)];
+        server.Waiting = [Entry("a", "food", 100, "eggs"), Entry("b", "food", text: " "), Entry("c", "caffeine", 20), Entry("d", "caffeine", 5)];
         Assert.Equal(2, await ConnectAsync());
         Assert.Equal(20, (await store.GetCheckInAsync(Day)).CaffeineCups);
         Assert.Equal(2, errors.Entries.Count);

@@ -48,7 +48,7 @@ export function approvePage(fields, error = "") {
     .join("");
   return page(
     "Connect Gemini to HealthPulse",
-    `<p>Gemini will be able to add food, water and caffeine to your log. It can't read anything back.</p>
+    `<p>Gemini will be able to add food, drinks, preventatives and Jublia to your log. It can't read anything back.</p>
 <p>Only continue if you just started this from your own Gemini settings.</p>
 ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/authorize">${hidden}

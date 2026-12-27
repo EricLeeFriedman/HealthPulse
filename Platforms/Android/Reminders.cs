@@ -103,6 +103,9 @@ public class ReminderReceiver : BroadcastReceiver
             }
             else if (action == ActionRemind && settings != null && store != null)
             {
+                // Preventatives or Jublia told to Gemini count too. A receiver only has seconds, so don't wait long.
+                if (services?.GetService<RemoteLog>() is { } remoteLog)
+                    await Task.WhenAny(remoteLog.CollectAsync(), Task.Delay(TimeSpan.FromSeconds(5)));
                 var tasks = await DailyReminders.LoadOpenTasksAsync(store, today);
                 if (DailyReminders.ShouldNotify(DateTime.Now, settings, tasks))
                     ReminderPlatform.Show(context, tasks);

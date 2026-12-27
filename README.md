@@ -9,7 +9,7 @@ A personal Android app (.NET MAUI) that:
 5. **Weather**: hourly sea-level pressure, temperature and humidity from [Open-Meteo](https://open-meteo.com) (free, no key) for the phone's city-level location, summarized per day with the day-over-day change and the biggest 6-hour drop.
 6. **Exports to Google Drive**: after you tap **Sign in with Google**, the app writes the last 90 days to `My Drive/HealthPulse/healthpulse-export.json` every night at 11:45 PM, when you open it (at most every 3 hours), after each migraine change, or when you tap "Export now". Meal photos are copied to `My Drive/HealthPulse/meal-photos/` with the export (each one once, resized to at most 1600 px), so tools reading the export can look at them. Recent app errors are included in the export so problems can be diagnosed remotely.
 
-7. **Logs by voice through Gemini** (optional, a test for food, water and caffeine): tell the Gemini app what you had, and HealthPulse adds it to the day's log the next time it opens or at the nightly export. It needs a small server of your own on Cloudflare's free plan; [server/README.md](server/README.md) has the setup.
+7. **Logs by voice through Gemini** (optional): tell Gemini what you ate or drank, that you took your preventatives, or that you applied Jublia, and HealthPulse adds it to the day's log. Drinks count toward caffeine or alcohol by themselves and are listed by name in the food log. It shows up the next time it opens or at the nightly export. It needs a small server of your own on Cloudflare's free plan; [server/README.md](server/README.md) has the setup.
 
 No health data is stored in this repository. Everything stays on the phone and in your Drive file, apart from Gemini entries waiting on your own log server to be picked up.
 

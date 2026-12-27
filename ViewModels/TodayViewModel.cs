@@ -125,6 +125,12 @@ public partial class TodayViewModel : ObservableObject
             HasFirstMeal = true;
             FirstMealTime = meal;
         }
+        AlcoholDrinks = Math.Clamp(AlcoholDrinks + to.AlcoholDrinks - from.AlcoholDrinks, 0, TrackerRules.MaxAlcoholDrinks);
+        Riboflavin |= to.Riboflavin && !from.Riboflavin;
+        BComplex |= to.BComplex && !from.BComplex;
+        CoQ10 |= to.CoQ10 && !from.CoQ10;
+        Magnesium |= to.Magnesium && !from.Magnesium;
+        Jublia |= to.Jublia && !from.Jublia;
     }
 
     bool remindersOn;
@@ -398,10 +404,10 @@ public partial class TodayViewModel : ObservableObject
         if (entry == null) return;
         var count = FoodLog.StepCount(entry.Count, step);
         if (count == entry.Count) return;
-        var caffeineBefore = entry.TotalCaffeineCups;
+        var change = count - entry.Count;
         entry.Count = count;
         await Store.SaveFoodAsync(entry);
-        ChangeCaffeine(entry.TotalCaffeineCups - caffeineBefore);
+        ChangeDrinks(entry, change);
         // Keep the editor in step when this entry is the one open in it.
         if (EditingFood?.Id == entry.Id) NewFoodCount = count;
         await LoadMealsAsync(DateOnly.FromDateTime(Date));
@@ -817,11 +823,14 @@ public partial class TodayViewModel : ObservableObject
 
     Task ApplyMealsAsync() => SaveCheckInAsync(fromMeals: true);
 
-    /// <summary>Keeps the day's caffeine in step with a logged drink whose count changed or that was deleted.</summary>
-    void ChangeCaffeine(int change)
+    /// <summary>Keeps the day's caffeine and alcohol in step with a logged drink whose count changed or that was deleted.</summary>
+    void ChangeDrinks(FoodEntry entry, int change)
     {
-        if (change == 0) return;
-        var (cups, last) = FoodLog.ChangeCaffeine((int)CaffeineCups, HasLastCaffeine ? LastCaffeineTime : null, change);
+        if (change == 0 || !entry.IsDrink) return;
+        AlcoholDrinks = Math.Clamp(AlcoholDrinks + change * (entry.AlcoholDrinks ?? 0), 0, TrackerRules.MaxAlcoholDrinks);
+        var caffeine = change * (entry.CaffeineCups ?? 0);
+        if (caffeine == 0) return;
+        var (cups, last) = FoodLog.ChangeCaffeine((int)CaffeineCups, HasLastCaffeine ? LastCaffeineTime : null, caffeine);
         CaffeineCups = cups;
         HasLastCaffeine = last.HasValue;
     }
@@ -831,7 +840,7 @@ public partial class TodayViewModel : ObservableObject
     {
         var entry = EditingFood ?? new FoodEntry();
         var oldPhoto = entry.PhotoPath;
-        var caffeineBefore = entry.TotalCaffeineCups;
+        var countBefore = entry.Count;
         entry.Time = Date.Date + NewFoodTime;
         entry.Text = NewFoodText;
         entry.Count = FoodLog.StepCount(NewFoodCount, 0);
@@ -847,7 +856,7 @@ public partial class TodayViewModel : ObservableObject
             entry.PhotoDriveId = null;
         }
         await Store.SaveFoodAsync(entry);
-        ChangeCaffeine(entry.TotalCaffeineCups - caffeineBefore);
+        ChangeDrinks(entry, entry.Count - countBefore);
         if (oldPhoto != entry.PhotoPath) TryDelete(oldPhoto);
         EditingFood = null;
         NewFoodText = "";
@@ -882,7 +891,7 @@ public partial class TodayViewModel : ObservableObject
         else if (choice == "Delete")
         {
             await Store.DeleteFoodAsync(entry.Id);
-            ChangeCaffeine(-entry.TotalCaffeineCups);
+            ChangeDrinks(entry, -entry.Count);
             if (EditingFood?.Id == entry.Id) CancelFoodEdit();
             // The phone's copy goes; a copy already uploaded stays in Drive's meal-photos folder.
             TryDelete(entry.PhotoPath);

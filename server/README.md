@@ -1,6 +1,6 @@
 # HealthPulse log server
 
-Lets the Gemini app add food, water and caffeine to HealthPulse. Gemini sends entries here over MCP, and the app picks them up when it opens (and before the nightly export). Picked-up entries are deleted from the server.
+Lets Gemini add food, drinks, preventatives and Jublia to HealthPulse. Gemini sends entries here over MCP, and the app picks them up when it opens (and before the nightly export). Picked-up entries are deleted from the server.
 
 It runs on Cloudflare's free Workers plan: one Worker and one SQLite-backed Durable Object.
 
@@ -11,7 +11,15 @@ It runs on Cloudflare's free Workers plan: one Worker and one SQLite-backed Dura
 3. **Connect Gemini.** On a computer, at [gemini.google.com](https://gemini.google.com), open **Customize** in the left sidebar (or Settings, then Connected Apps) and add a custom app with the address `https://healthpulse-log.<your name>.workers.dev/mcp`. Leave the client ID and client secret empty; the key doesn't go there. When the HealthPulse page opens, type the key.
 4. **Connect the phone.** In HealthPulse, on the Health tab under **Gemini logging**, enter the same address and key.
 
-Then tell Gemini, for example, "Log two eggs and a coffee in HealthPulse." Food and drinks show by name in the day's food log, and caffeine and water also count toward the day's totals.
+Then tell Gemini, for example, "Log two eggs and a coffee in HealthPulse." 
+
+| Say something like | Action | What it does in the app |
+| --- | --- | --- |
+| "Log two eggs and an americano at 9" | `log_food_and_drinks` | Lists each by name in the food log. Gemini works out whether a drink has caffeine or alcohol, and those and water count toward the day's totals. |
+| "I took all my preventatives" | `log_preventatives` | Ticks riboflavin, B complex, CoQ10 and magnesium, or only the ones named. |
+| "I applied my Jublia" | `log_jublia` | Ticks Applied Jublia. |
+
+Any of these can be for another day, such as yesterday.
 
 Gemini custom apps need a personal Google account in the US, age 18 or over, with Gemini history turned on. Gemini asks for confirmation before it saves.
 
@@ -24,4 +32,4 @@ Gemini custom apps need a personal Google account in the US, age 18 or over, wit
 
 ## Develop
 
-`node --test` runs the tests (Node 22 or later, nothing to install). If the tool's inputs change, remove and re-add the custom app in Gemini so it reads them again.
+`node --test` runs the tests (Node 22 or later, nothing to install). If the actions change, remove and re-add the custom app in Gemini so it reads them again. Older actions keep working until then.

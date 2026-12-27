@@ -9,6 +9,7 @@ public static class TrackerRules
     public const int ProteinMinGrams = 120;
     public const int ProteinMaxGrams = 150;
     public const int MaxCaffeineCups = 20;
+    public const int MaxAlcoholDrinks = 20;
 
     public enum ProteinStatus { NotLogged, Below, OnTarget, Above }
 
@@ -30,7 +31,7 @@ public static class TrackerRules
 
     /// <summary>
     /// Brings what was added to a day (<paramref name="latest"/>) since it was <paramref name="loaded"/> into an edited copy.
-    /// Only what Gemini entries can change is looked at: caffeine, water and the first meal.
+    /// Only what Gemini entries can change is looked at: caffeine, alcohol, water, the first meal, preventatives and Jublia.
     /// </summary>
     public static void MergeAdded(DailyCheckIn edited, DailyCheckIn loaded, DailyCheckIn latest)
     {
@@ -43,6 +44,13 @@ public static class TrackerRules
         if (latest.FirstMealTime != loaded.FirstMealTime
             && (edited.FirstMealTime == null || edited.FirstMealTime > latest.FirstMealTime))
             edited.FirstMealTime = latest.FirstMealTime;
+        edited.AlcoholDrinks = Math.Clamp(edited.AlcoholDrinks + latest.AlcoholDrinks - loaded.AlcoholDrinks, 0, MaxAlcoholDrinks);
+        // Newly ticked since: tick it here too. Anything already ticked when loaded is the edit's to change.
+        edited.Riboflavin |= latest.Riboflavin && !loaded.Riboflavin;
+        edited.BComplex |= latest.BComplex && !loaded.BComplex;
+        edited.CoQ10 |= latest.CoQ10 && !loaded.CoQ10;
+        edited.Magnesium |= latest.Magnesium && !loaded.Magnesium;
+        edited.Jublia |= latest.Jublia && !loaded.Jublia;
     }
 
     /// <summary>Throws ArgumentException when a check-in has impossible values.</summary>
@@ -54,7 +62,7 @@ public static class TrackerRules
         if (checkIn.CaffeineCups is < 0 or > MaxCaffeineCups) throw new ArgumentException($"Caffeine must be 0 to {MaxCaffeineCups} cups.");
         if (checkIn.WaterGlasses < 0 || WaterLog.Ounces(checkIn) is < 0 or > WaterLog.MaxOunces)
             throw new ArgumentException($"Water must be 0 to {WaterLog.MaxOunces} oz.");
-        if (checkIn.AlcoholDrinks is < 0 or > 20) throw new ArgumentException("Alcohol must be 0 to 20 drinks.");
+        if (checkIn.AlcoholDrinks is < 0 or > MaxAlcoholDrinks) throw new ArgumentException($"Alcohol must be 0 to {MaxAlcoholDrinks} drinks.");
         if (checkIn.Stress is < 1 or > 5) throw new ArgumentException("Stress must be 1 to 5.");
         if (checkIn.ProteinGrams is < 0 or > 500) throw new ArgumentException("Protein must be 0 to 500 g.");
         if (checkIn.LastCaffeineTime is { } caffeine && (caffeine < TimeSpan.Zero || caffeine >= TimeSpan.FromDays(1)))

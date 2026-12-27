@@ -48,9 +48,11 @@ const exchange = (code, extra = {}) =>
 const connect = async () => (await exchange((await getCode()).searchParams.get("code"))).json();
 const rpc = (token, method, params, id = 1) =>
   send("/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
-const log = async (token, entries) => (await (await rpc(token, "tools/call", { name: "log_entries", arguments: { entries } })).json()).result;
+const call = async (token, name, args) => (await (await rpc(token, "tools/call", { name, arguments: args })).json()).result;
+const log = (token, items) => call(token, "log_food_and_drinks", { items });
+const ALL = "?kinds=food,water,caffeine,alcohol,caffeine_alcohol,drink,preventatives,jublia";
 const app = (path = "/entries", init = {}, key = KEY) => send(path, { ...init, headers: { Authorization: `Bearer ${key}` } });
-const waiting = async () => (await (await app()).json()).entries;
+const waiting = async (query = ALL) => (await (await app(`/entries${query}`)).json()).entries;
 
 test("Gemini connects, logs a meal in one call, and the app collects it once", async () => {
   const { access_token: token } = await connect();
@@ -58,13 +60,15 @@ test("Gemini connects, logs a meal in one call, and the app collects it once", a
   assert.equal(init.result.protocolVersion, "2025-06-18");
   assert.equal((await send("/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: '{"jsonrpc":"2.0","method":"notifications/initialized"}' })).status, 202);
   const tools = await (await rpc(token, "tools/list")).json();
-  assert.deepEqual(tools.result.tools.map((t) => t.name), ["log_entries"]);
+  assert.deepEqual(tools.result.tools.map((t) => t.name), ["log_food_and_drinks", "log_preventatives", "log_jublia"]);
 
   const result = await log(token, [
-    { food: " egg ", count: 2, time: "8:05" }, { caffeine_cups: 1, drink: " americano " }, { water_ounces: "16", date: "2026-12-24" },
+    { type: "food", name: " egg ", count: 2, time: "8:05" },
+    { type: "drink", name: "americano", has_caffeine: true, has_alcohol: false },
+    { type: "water", water_ounces: "16", date: "2026-12-24" },
   ]);
   assert.ok(!result.isError);
-  assert.match(result.content[0].text, /2 × egg at 08:05; 1 caffeinated drink \(americano\); 16 oz of water on 2026-12-24/);
+  assert.match(result.content[0].text, /2 × egg at 08:05; americano \(caffeine\); 16 oz of water on 2026-12-24/);
 
   const entries = await waiting();
   assert.deepEqual(entries.map(({ id, ...rest }) => rest), [
@@ -79,16 +83,49 @@ test("Gemini connects, logs a meal in one call, and the app collects it once", a
 test("one bad entry saves nothing and says which", async () => {
   const { access_token: token } = await connect();
   for (const bad of [
-    {}, { food: "  " }, { food: "x".repeat(501) }, { food: "egg", count: 0 }, { food: "egg", water_ounces: 8 },
-    { water_ounces: 401 }, { water_ounces: "lots" }, { caffeine_cups: 21 }, { caffeine_cups: 1, time: "25:00" },
-    { food: "egg", date: "2026-02-30" }, null,
+    {}, null, { type: "snack", name: "egg" }, { type: "food", name: "  " }, { type: "food", name: "x".repeat(501) },
+    { type: "food", name: "egg", count: 0 }, { type: "food", name: "egg", date: "2026-02-30" }, { type: "water" },
+    { type: "water", water_ounces: 401 }, { type: "water", water_ounces: "lots" }, { type: "drink", name: "latte" },
+    { type: "drink", name: "latte", has_caffeine: true }, { type: "drink", has_caffeine: true, has_alcohol: false },
+    { type: "drink", name: "latte", has_caffeine: true, has_alcohol: false, count: 21 },
+    { type: "drink", name: "latte", has_caffeine: true, has_alcohol: false, time: "25:00" },
   ]) {
-    const result = await log(token, [{ food: "toast" }, bad]);
+    const result = await log(token, [{ type: "food", name: "toast" }, bad]);
     assert.ok(result.isError, JSON.stringify(bad));
-    assert.match(result.content[0].text, /Nothing was saved. Entry 2/);
+    assert.match(result.content[0].text, /Nothing was saved. Item 2/);
   }
   assert.ok((await log(token, [])).isError);
   assert.equal((await waiting()).length, 0);
+});
+
+test("drinks sort themselves into caffeine, alcohol, both or neither", async () => {
+  const { access_token: token } = await connect();
+  const drink = (name, has_caffeine, has_alcohol) => ({ type: "drink", name, has_caffeine, has_alcohol });
+  await log(token, [drink("latte", true, false), drink("beer", "false", "true"), drink("espresso martini", true, true), drink("decaf", false, false)]);
+  assert.deepEqual((await waiting()).map((e) => [e.kind, e.text]),
+    [["caffeine", "latte"], ["alcohol", "beer"], ["caffeine_alcohol", "espresso martini"], ["drink", "decaf"]]);
+});
+
+test("preventatives and Jublia are one short call each", async () => {
+  const { access_token: token } = await connect();
+  assert.match((await call(token, "log_preventatives")).content[0].text, /all 4 preventatives taken/);
+  assert.match((await call(token, "log_preventatives", { taken: ["magnesium", "coq10"], date: "2026-12-24" })).content[0].text, /CoQ10, magnesium taken on 2026-12-24/);
+  assert.match((await call(token, "log_jublia", {})).content[0].text, /Jublia applied/);
+  assert.ok((await call(token, "log_preventatives", { taken: ["iron"] })).isError);
+  assert.ok((await call(token, "log_jublia", { date: "yesterday" })).isError);
+  assert.deepEqual((await waiting()).map((e) => [e.kind, e.text, e.date]), [
+    ["preventatives", "riboflavin,b_complex,coq10,magnesium", null], ["preventatives", "coq10,magnesium", "2026-12-24"], ["jublia", null, null],
+  ]);
+});
+
+test("the first version's action still works, and its app isn't handed kinds it would drop", async () => {
+  const { access_token: token } = await connect();
+  const old = await call(token, "log_entries", { entries: [{ food: "egg" }, { caffeine_cups: 1, time: "09:00" }, { water_ounces: 8 }] });
+  assert.match(old.content[0].text, /egg; 1 caffeinated drink at 09:00; 8 oz of water/);
+  assert.ok((await call(token, "log_entries", { entries: [{ food: "egg", water_ounces: 8 }] })).isError);
+  await call(token, "log_jublia", {});
+  assert.deepEqual((await waiting("")).map((e) => e.kind), ["food", "caffeine", "water"]);
+  assert.deepEqual((await waiting("?kinds=jublia")).map((e) => e.kind), ["jublia"]);
 });
 
 test("nothing works without the key or a token", async () => {

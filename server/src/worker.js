@@ -5,7 +5,7 @@
 //   The app  sends the key itself to /entries. It can read waiting entries and remove collected ones.
 // Tokens are stored only as hashes mixed with the key, so changing LOG_KEY cuts off everything at once.
 
-import { LOG_TOOL, EntryError, describe, parseEntries } from "./entries.js";
+import { FIRST_KINDS, TOOLS, EntryError, describe, parseCall } from "./entries.js";
 import { approvePage, continuePage, messagePage, setupPage } from "./pages.js";
 
 const MIN_KEY_LENGTH = 16;
@@ -307,31 +307,35 @@ export class LogServer {
           result: {
             protocolVersion: PROTOCOLS.includes(wanted) ? wanted : PROTOCOLS[0],
             capabilities: { tools: {} },
-            serverInfo: { name: "healthpulse", title: "HealthPulse", version: "1.0.0" },
-            instructions: "Logs the user's food, water and caffeine to their HealthPulse app.",
+            serverInfo: { name: "healthpulse", title: "Health Pulse", version: "2.0.0" },
+            instructions:
+              "Logs to the user's own HealthPulse app (said \"Health Pulse\"): food and drinks, water, their four daily " +
+              "preventatives, and Jublia.",
           },
         });
       }
       case "ping":
         return reply({ result: {} });
       case "tools/list":
-        return reply({ result: { tools: [LOG_TOOL] } });
-      case "tools/call":
-        if (message.params?.name !== LOG_TOOL.name) return reply({ error: { code: -32602, message: "Unknown tool." } });
-        return reply({ result: this.logEntries(message.params.arguments) });
+        return reply({ result: { tools: TOOLS } });
+      case "tools/call": {
+        const result = this.log(message.params?.name, message.params?.arguments);
+        return reply(result ? { result } : { error: { code: -32602, message: "Unknown tool." } });
+      }
       default:
         return reply({ error: { code: -32601, message: "Method not found." } });
     }
   }
 
-  logEntries(args) {
+  log(name, args) {
     let rows;
     try {
-      rows = parseEntries(args);
+      rows = parseCall(name, args);
     } catch (error) {
       if (!(error instanceof EntryError)) throw error;
       return { isError: true, content: [{ type: "text", text: `Nothing was saved. ${error.message}` }] };
     }
+    if (!rows) return null;
     const now = this.now();
     // No await between these, so the object commits them together.
     for (const row of rows)
@@ -351,7 +355,11 @@ export class LogServer {
   async listEntries(request) {
     const refusal = await this.refuseApp(request);
     if (refusal) return refusal;
-    const rows = this.sql.exec("SELECT * FROM entries ORDER BY logged_at, rowid LIMIT 200").toArray();
+    // An app that doesn't say what it understands is the first version; it would drop the newer kinds.
+    const asked = new URL(request.url).searchParams.get("kinds");
+    const kinds = asked ? asked.split(",").slice(0, 50) : FIRST_KINDS;
+    const rows = this.sql.exec(
+      `SELECT * FROM entries WHERE kind IN (${kinds.map(() => "?").join(",")}) ORDER BY logged_at, rowid LIMIT 200`, ...kinds).toArray();
     return json({
       entries: rows.map((row) => ({
         id: row.id, kind: row.kind, text: row.text, amount: row.amount, date: row.date, time: row.time,
