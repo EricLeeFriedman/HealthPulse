@@ -48,6 +48,8 @@ public class DailyCheckIn
     [Ignore]
     public DateOnly DateValue => DateOnly.ParseExact(Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
+    public DailyCheckIn Copy() => (DailyCheckIn)MemberwiseClone();
+
     [Ignore]
     public bool AllSupplementsTaken => Riboflavin && BComplex && CoQ10 && Magnesium;
 
@@ -268,6 +270,19 @@ public class FoodEntry
     [Ignore]
     public int? TotalProteinGrams => ProteinGrams * Count;
 
+    /// <summary>
+    /// For a caffeinated drink logged through Gemini, the caffeine cups in one of it (1); null for food.
+    /// Its caffeine is already in the day's check-in, and it doesn't count as a meal.
+    /// </summary>
+    public int? CaffeineCups { get; set; }
+
+    [Ignore]
+    public bool IsDrink => CaffeineCups is > 0;
+
+    /// <summary>Caffeine cups for the whole entry.</summary>
+    [Ignore]
+    public int TotalCaffeineCups => (CaffeineCups ?? 0) * Count;
+
     /// <summary>Optional rough portion, one of <c>FoodLog.Portions</c> (e.g. "Medium bowl").</summary>
     public string? Portion { get; set; }
 
@@ -306,7 +321,7 @@ public class FoodEntry
     {
         get
         {
-            var parts = new List<string> { Count > 1 ? $"{Count} × {Text}" : Text };
+            var parts = new List<string> { (IsDrink ? "☕ " : "") + (Count > 1 ? $"{Count} × {Text}" : Text) };
             if (!string.IsNullOrWhiteSpace(Portion)) parts.Add(Portion!);
             if (IngredientList.Count > 0) parts.Add(string.Join(", ", IngredientList));
             if (ProteinGrams.HasValue) parts.Add($"{TotalProteinGrams} g protein");

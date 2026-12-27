@@ -11,7 +11,7 @@ export const LOG_TOOL = {
     "track or record food, water or caffeine. Put everything the user mentioned into ONE call, even a whole " +
     "day, so they only confirm once. Use one entry per food item, one per water amount and one per caffeinated " +
     'drink. Example: "log two eggs and a coffee at 8" is [{"food":"egg","count":2,"time":"08:00"},' +
-    '{"caffeine_cups":1,"time":"08:00"}]. Never invent amounts, dates or times the user did not give.',
+    '{"caffeine_cups":1,"drink":"coffee","time":"08:00"}]. Never invent amounts, dates or times the user did not give.',
   inputSchema: {
     type: "object",
     properties: {
@@ -37,6 +37,10 @@ export const LOG_TOOL = {
             caffeine_cups: {
               type: "integer",
               description: "Caffeinated drinks (coffee, tea, energy drink, cola). One drink is 1. Don't also log it as food.",
+            },
+            drink: {
+              type: "string",
+              description: 'What the caffeinated drink was, e.g. "americano". Only with caffeine_cups.',
             },
             time: {
               type: "string",
@@ -107,6 +111,9 @@ function parseEntry(item) {
   } else {
     row.kind = "caffeine";
     row.amount = whole(item.caffeine_cups, "caffeine_cups", 20);
+    const drink = typeof item.drink === "string" ? item.drink.trim() : "";
+    if (drink.length > 500) throw new EntryError("drink must be under 500 characters.");
+    row.text = drink || null;
   }
 
   if (given(item.time)) {
@@ -128,6 +135,6 @@ export function describe(row) {
       ? row.amount > 1 ? `${row.amount} × ${row.text}` : row.text
       : row.kind === "water"
         ? `${row.amount} oz of water`
-        : `${row.amount} caffeinated drink${row.amount === 1 ? "" : "s"}`;
+        : `${row.amount} caffeinated drink${row.amount === 1 ? "" : "s"}${row.text ? ` (${row.text})` : ""}`;
   return what + (row.time ? ` at ${row.time}` : "") + (row.date ? ` on ${row.date}` : "");
 }

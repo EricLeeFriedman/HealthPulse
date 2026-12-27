@@ -78,7 +78,7 @@ public sealed class RemoteLogTests : IAsyncLifetime
         });
         server.Waiting =
         [
-            Entry("a", "food", 2, "egg", "08:05"), Entry("b", "caffeine"), Entry("c", "water", 16),
+            Entry("a", "food", 2, "egg", "08:05"), Entry("b", "caffeine", text: "americano", time: "06:30"), Entry("c", "water", 16),
             Entry("d", "water", 8, date: "2026-12-24"),
         ];
 
@@ -86,18 +86,70 @@ public sealed class RemoteLogTests : IAsyncLifetime
 
         var day = await store.GetCheckInAsync(Day);
         Assert.Equal(2, day.CaffeineCups);
-        Assert.Equal(new TimeSpan(18, 30, 0), day.LastCaffeineTime);
+        Assert.Equal(new TimeSpan(9, 0, 0), day.LastCaffeineTime);
         Assert.Equal(56, day.WaterOunces);
         Assert.Equal(7, day.WaterGlasses);
         Assert.Equal(new TimeSpan(8, 5, 0), day.FirstMealTime);
         Assert.Equal(2, day.Stress);
         Assert.True(day.Magnesium);
         Assert.Equal(8, (await store.GetCheckInAsync(Day.AddDays(-1))).WaterOunces);
-        var egg = Assert.Single(await store.GetFoodAsync(Day, Day));
+        var foods = await store.GetFoodAsync(Day, Day);
+        Assert.Equal("☕ americano", foods[0].Display);
+        Assert.Equal(new DateTime(2026, 12, 25, 6, 30, 0), foods[0].Time);
+        var egg = Assert.Single(foods, f => !f.IsDrink);
         Assert.Equal(("egg", 2, new DateTime(2026, 12, 25, 8, 5, 0)), (egg.Text, egg.Count, egg.Time));
         Assert.Equal(["a", "b", "c", "d"], server.Removed);
         Assert.Equal(1, addedEvents);
         Assert.StartsWith("Connected. Last entry", log.Status);
+    }
+
+    [Fact]
+    public async Task EntryPickedUpADayLate_LandsOnItsOwnDay()
+    {
+        // What the first voice test sent: 1 drink, no name, for 9 AM.
+        server.Waiting = [Entry("a", "caffeine", time: "09:00")];
+        await ConnectAsync();
+        var day = await store.GetCheckInAsync(Day);
+        Assert.Equal((1, new TimeSpan(9, 0, 0)), (day.CaffeineCups, day.LastCaffeineTime!.Value));
+        Assert.Null(day.FirstMealTime);
+        Assert.Equal(FoodLog.UnnamedDrink, Assert.Single(await store.GetFoodAsync(Day, Day)).Text);
+    }
+
+    [Fact]
+    public async Task SavingAScreenOpenedBeforeTheEntriesCame_KeepsBoth()
+    {
+        var loaded = await store.GetCheckInAsync(Day);
+        server.Waiting = [Entry("a", "caffeine", time: "09:00"), Entry("b", "water", 16), Entry("c", "food", text: "egg", time: "08:00")];
+        await ConnectAsync();
+
+        var edited = loaded.Copy();
+        edited.Magnesium = true;
+        WaterLog.Set(edited, 8);
+        await store.SaveCheckInAsync(edited, loaded);
+
+        var day = await store.GetCheckInAsync(Day);
+        Assert.True(day.Magnesium);
+        Assert.Equal(1, day.CaffeineCups);
+        Assert.Equal(new TimeSpan(9, 0, 0), day.LastCaffeineTime);
+        Assert.Equal(24, day.WaterOunces);
+        Assert.Equal(new TimeSpan(8, 0, 0), day.FirstMealTime);
+
+        // Saving again from what is now on screen adds nothing twice, and lowering a count works.
+        var again = day.Copy();
+        again.CaffeineCups = 0;
+        await store.SaveCheckInAsync(again, day);
+        day = await store.GetCheckInAsync(Day);
+        Assert.Equal((0, 24), (day.CaffeineCups, day.WaterOunces!.Value));
+    }
+
+    [Fact]
+    public void RemovingADrink_TakesItsCaffeineAlong()
+    {
+        TimeSpan? nine = new TimeSpan(9, 0, 0);
+        Assert.Equal((1, nine), FoodLog.ChangeCaffeine(2, nine, -1));
+        Assert.Equal((0, (TimeSpan?)null), FoodLog.ChangeCaffeine(1, nine, -1));
+        Assert.Equal((2, nine), FoodLog.ChangeCaffeine(1, nine, 1));
+        Assert.Empty(FrequentFoods.Build([new FoodEntry { Text = "americano", CaffeineCups = 1 }]));
     }
 
     [Fact]

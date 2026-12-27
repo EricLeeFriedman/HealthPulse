@@ -73,44 +73,33 @@ public partial class TodayViewModel : ObservableObject
 
     /// <summary>The check-in as last read from or written to the store, to tell what was added behind the screen.</summary>
     DailyCheckIn? stored;
-    bool entriesAddedWhileLoading;
 
-    /// <summary>
-    /// Brings entries just picked up from Gemini onto the screen. Only what they changed is touched,
-    /// so anything ticked but not saved yet stays.
-    /// </summary>
+    /// <summary>One read or write of the check-in at a time, so <see cref="stored"/> always matches what the screen started from.</summary>
+    readonly SemaphoreSlim checkInGate = new(1, 1);
+
+    /// <summary>Brings entries just picked up from Gemini onto the screen, keeping anything ticked but not saved yet.</summary>
     async Task ShowAddedEntriesAsync()
     {
-        if (loading)
-        {
-            entriesAddedWhileLoading = true;
-            return;
-        }
         try
         {
             var day = DateOnly.FromDateTime(Date);
-            if (stored?.Date != DailyCheckIn.Key(day)) return;
-            var latest = await Store.GetCheckInAsync(day);
-            if (loading || stored.Date != latest.Date)
+            await checkInGate.WaitAsync();
+            try
             {
-                entriesAddedWhileLoading = loading;
-                return;
+                // Another day, or not loaded yet: loading will read the new entries itself.
+                if (stored?.Date != DailyCheckIn.Key(day)) return;
+                var latest = await Store.GetCheckInAsync(day);
+                var onScreen = BuildCheckIn();
+                if (onScreen.Date != latest.Date) return;
+                var merged = onScreen.Copy();
+                TrackerRules.MergeAdded(merged, stored, latest);
+                ShowChanges(onScreen, merged);
+                stored = latest;
             }
-            CaffeineCups = Math.Clamp(CaffeineCups + latest.CaffeineCups - stored.CaffeineCups, 0, TrackerRules.MaxCaffeineCups);
-            if (latest.LastCaffeineTime is { } caffeine && caffeine != stored.LastCaffeineTime)
+            finally
             {
-                HasLastCaffeine = true;
-                LastCaffeineTime = caffeine;
+                checkInGate.Release();
             }
-            WaterOunces = WaterLog.Add(WaterOunces, WaterLog.Ounces(latest) - WaterLog.Ounces(stored));
-            if (latest.FirstMealTime is { } meal && meal != stored.FirstMealTime)
-            {
-                HasFirstMeal = true;
-                FirstMealTime = meal;
-            }
-            if (latest.ProteinGrams != stored.ProteinGrams)
-                ProteinGrams = latest.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
-            stored = latest;
             await LoadMealsAsync(day);
             await LoadFrequentFoodsAsync();
             await RefreshRemindersAsync();
@@ -118,6 +107,23 @@ public partial class TodayViewModel : ObservableObject
         catch (Exception exception)
         {
             Errors.Record("Showing Gemini entries", exception);
+        }
+    }
+
+    /// <summary>Applies what a merge changed to the screen as differences, so a tap made meanwhile still counts.</summary>
+    void ShowChanges(DailyCheckIn from, DailyCheckIn to)
+    {
+        CaffeineCups = Math.Clamp(CaffeineCups + to.CaffeineCups - from.CaffeineCups, 0, TrackerRules.MaxCaffeineCups);
+        if (to.LastCaffeineTime is { } caffeine && caffeine != from.LastCaffeineTime)
+        {
+            HasLastCaffeine = true;
+            LastCaffeineTime = caffeine;
+        }
+        WaterOunces = WaterLog.Add(WaterOunces, WaterLog.Ounces(to) - WaterLog.Ounces(from));
+        if (to.FirstMealTime is { } meal && meal != from.FirstMealTime)
+        {
+            HasFirstMeal = true;
+            FirstMealTime = meal;
         }
     }
 
@@ -306,7 +312,7 @@ public partial class TodayViewModel : ObservableObject
         if (applied == 0) return;
         waterAdds.Push(applied);
         CanUndoWater = true;
-        await SaveCheckInAsync(BuildCheckIn());
+        await SaveCheckInAsync();
     });
 
     [RelayCommand]
@@ -334,7 +340,7 @@ public partial class TodayViewModel : ObservableObject
         if (waterAdds.Count == 0) return;
         WaterOunces = WaterLog.Add(WaterOunces, -waterAdds.Pop());
         CanUndoWater = waterAdds.Count > 0;
-        await SaveCheckInAsync(BuildCheckIn());
+        await SaveCheckInAsync();
     });
 
     [ObservableProperty] public partial bool HasFirstMeal { get; set; }
@@ -392,8 +398,10 @@ public partial class TodayViewModel : ObservableObject
         if (entry == null) return;
         var count = FoodLog.StepCount(entry.Count, step);
         if (count == entry.Count) return;
+        var caffeineBefore = entry.TotalCaffeineCups;
         entry.Count = count;
         await Store.SaveFoodAsync(entry);
+        ChangeCaffeine(entry.TotalCaffeineCups - caffeineBefore);
         // Keep the editor in step when this entry is the one open in it.
         if (EditingFood?.Id == entry.Id) NewFoodCount = count;
         await LoadMealsAsync(DateOnly.FromDateTime(Date));
@@ -618,29 +626,15 @@ public partial class TodayViewModel : ObservableObject
             await LoadPlanAsync(day);
             MobilityLabel = day.DayOfWeek == DayOfWeek.Sunday ? "Sunday mobility routine done" : "Mobility routine done";
 
-            var c = await Store.GetCheckInAsync(day);
-            stored = c;
-            CaffeineCups = c.CaffeineCups;
-            HasLastCaffeine = c.LastCaffeineTime.HasValue;
-            LastCaffeineTime = c.LastCaffeineTime ?? new TimeSpan(12, 0, 0);
-            WaterOunces = WaterLog.Ounces(c);
-            waterAdds.Clear();
-            CanUndoWater = false;
-            HasFirstMeal = c.FirstMealTime.HasValue;
-            FirstMealTime = c.FirstMealTime ?? new TimeSpan(12, 0, 0);
-            AlcoholDrinks = c.AlcoholDrinks;
-            StressIndex = c.Stress ?? 0;
-            Riboflavin = c.Riboflavin;
-            BComplex = c.BComplex;
-            CoQ10 = c.CoQ10;
-            Magnesium = c.Magnesium;
-            ProteinGrams = c.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
-            MobilityDone = c.MobilityDone;
-            Jublia = c.Jublia;
-            Notes = c.Notes ?? "";
-            SavedText = c.UpdatedAt == DateTime.MinValue
-                ? "Not checked in yet"
-                : $"Saved {DateTime.SpecifyKind(c.UpdatedAt, DateTimeKind.Utc).ToLocalTime():h:mm tt}";
+            await checkInGate.WaitAsync();
+            try
+            {
+                ShowCheckIn(await Store.GetCheckInAsync(day));
+            }
+            finally
+            {
+                checkInGate.Release();
+            }
 
             await LoadMealsAsync(day);
             await LoadFrequentFoodsAsync();
@@ -658,11 +652,32 @@ public partial class TodayViewModel : ObservableObject
         {
             loading = false;
         }
-        if (entriesAddedWhileLoading)
-        {
-            entriesAddedWhileLoading = false;
-            await ShowAddedEntriesAsync();
-        }
+    }
+
+    void ShowCheckIn(DailyCheckIn c)
+    {
+        stored = c;
+        CaffeineCups = c.CaffeineCups;
+        HasLastCaffeine = c.LastCaffeineTime.HasValue;
+        LastCaffeineTime = c.LastCaffeineTime ?? new TimeSpan(12, 0, 0);
+        WaterOunces = WaterLog.Ounces(c);
+        waterAdds.Clear();
+        CanUndoWater = false;
+        HasFirstMeal = c.FirstMealTime.HasValue;
+        FirstMealTime = c.FirstMealTime ?? new TimeSpan(12, 0, 0);
+        AlcoholDrinks = c.AlcoholDrinks;
+        StressIndex = c.Stress ?? 0;
+        Riboflavin = c.Riboflavin;
+        BComplex = c.BComplex;
+        CoQ10 = c.CoQ10;
+        Magnesium = c.Magnesium;
+        ProteinGrams = c.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
+        MobilityDone = c.MobilityDone;
+        Jublia = c.Jublia;
+        Notes = c.Notes ?? "";
+        SavedText = c.UpdatedAt == DateTime.MinValue
+            ? "Not checked in yet"
+            : $"Saved {DateTime.SpecifyKind(c.UpdatedAt, DateTimeKind.Utc).ToLocalTime():h:mm tt}";
     }
 
     async Task RefreshWeatherTextAsync(DateOnly day)
@@ -765,24 +780,50 @@ public partial class TodayViewModel : ObservableObject
         Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim(),
     };
 
-    async Task SaveCheckInAsync(DailyCheckIn checkIn)
+    /// <summary>
+    /// Saves the screen's check-in. With <paramref name="fromMeals"/>, the meals first fill in the day's
+    /// protein total and first meal time.
+    /// </summary>
+    async Task SaveCheckInAsync(bool fromMeals = false)
     {
-        await Store.SaveCheckInAsync(checkIn);
-        stored = checkIn;
+        await checkInGate.WaitAsync();
+        try
+        {
+            var checkIn = BuildCheckIn();
+            if (fromMeals)
+            {
+                FoodLog.ApplyTo(checkIn, Meals);
+                ProteinGrams = checkIn.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
+                HasFirstMeal = checkIn.FirstMealTime.HasValue;
+                if (checkIn.FirstMealTime is { } first) FirstMealTime = first;
+            }
+            var onScreen = checkIn.Copy();
+            await Store.SaveCheckInAsync(checkIn, stored);
+            // The day may have been switched while this was saving.
+            if (checkIn.Date == DailyCheckIn.Key(DateOnly.FromDateTime(Date)))
+            {
+                ShowChanges(onScreen, checkIn);
+                stored = checkIn;
+            }
+        }
+        finally
+        {
+            checkInGate.Release();
+        }
         SavedText = $"Saved {DateTime.Now:h:mm tt}";
         _ = Exporter.ExportIfDueAsync();
         await RefreshRemindersAsync();
     }
 
-    /// <summary>Meals fill in the day's protein total and first meal time, then the check-in is saved.</summary>
-    async Task ApplyMealsAsync()
+    Task ApplyMealsAsync() => SaveCheckInAsync(fromMeals: true);
+
+    /// <summary>Keeps the day's caffeine in step with a logged drink whose count changed or that was deleted.</summary>
+    void ChangeCaffeine(int change)
     {
-        var checkIn = BuildCheckIn();
-        FoodLog.ApplyTo(checkIn, Meals);
-        ProteinGrams = checkIn.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
-        HasFirstMeal = checkIn.FirstMealTime.HasValue;
-        if (checkIn.FirstMealTime is { } first) FirstMealTime = first;
-        await SaveCheckInAsync(checkIn);
+        if (change == 0) return;
+        var (cups, last) = FoodLog.ChangeCaffeine((int)CaffeineCups, HasLastCaffeine ? LastCaffeineTime : null, change);
+        CaffeineCups = cups;
+        HasLastCaffeine = last.HasValue;
     }
 
     [RelayCommand]
@@ -790,6 +831,7 @@ public partial class TodayViewModel : ObservableObject
     {
         var entry = EditingFood ?? new FoodEntry();
         var oldPhoto = entry.PhotoPath;
+        var caffeineBefore = entry.TotalCaffeineCups;
         entry.Time = Date.Date + NewFoodTime;
         entry.Text = NewFoodText;
         entry.Count = FoodLog.StepCount(NewFoodCount, 0);
@@ -805,6 +847,7 @@ public partial class TodayViewModel : ObservableObject
             entry.PhotoDriveId = null;
         }
         await Store.SaveFoodAsync(entry);
+        ChangeCaffeine(entry.TotalCaffeineCups - caffeineBefore);
         if (oldPhoto != entry.PhotoPath) TryDelete(oldPhoto);
         EditingFood = null;
         NewFoodText = "";
@@ -839,6 +882,7 @@ public partial class TodayViewModel : ObservableObject
         else if (choice == "Delete")
         {
             await Store.DeleteFoodAsync(entry.Id);
+            ChangeCaffeine(-entry.TotalCaffeineCups);
             if (EditingFood?.Id == entry.Id) CancelFoodEdit();
             // The phone's copy goes; a copy already uploaded stays in Drive's meal-photos folder.
             TryDelete(entry.PhotoPath);
@@ -849,5 +893,5 @@ public partial class TodayViewModel : ObservableObject
     });
 
     [RelayCommand]
-    Task SaveAsync() => UiActions.RunAsync(Errors, "Saving check-in", () => SaveCheckInAsync(BuildCheckIn()));
+    Task SaveAsync() => UiActions.RunAsync(Errors, "Saving check-in", () => SaveCheckInAsync());
 }

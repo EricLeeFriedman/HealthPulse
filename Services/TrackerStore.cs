@@ -10,7 +10,11 @@ public interface ITrackerStore
 {
     Task<DailyCheckIn> GetCheckInAsync(DateOnly date);
     Task<List<DailyCheckIn>> GetCheckInsAsync(DateOnly from, DateOnly to);
-    Task SaveCheckInAsync(DailyCheckIn checkIn);
+    /// <summary>
+    /// Saves a check-in. When it was edited on screen, <paramref name="loaded"/> is the check-in the edit started from:
+    /// anything added to the day since then (through Gemini, say) is merged into <paramref name="checkIn"/>, not lost.
+    /// </summary>
+    Task SaveCheckInAsync(DailyCheckIn checkIn, DailyCheckIn? loaded = null);
 
     /// <summary>Workouts in the range, without ones the user deleted.</summary>
     Task<List<WorkoutSession>> GetWorkoutsAsync(DateOnly from, DateOnly to);
@@ -109,12 +113,17 @@ public class LocalTrackerStore : ITrackerStore
             .ToList();
     }
 
-    public async Task SaveCheckInAsync(DailyCheckIn checkIn)
+    public async Task SaveCheckInAsync(DailyCheckIn checkIn, DailyCheckIn? loaded = null)
     {
         await InitAsync();
         TrackerRules.Validate(checkIn);
-        checkIn.UpdatedAt = DateTime.UtcNow;
-        await Database.InsertOrReplaceAsync(checkIn);
+        await Database.RunInTransactionAsync(connection =>
+        {
+            if (loaded?.Date == checkIn.Date && connection.Find<DailyCheckIn>(checkIn.Date) is { } latest)
+                TrackerRules.MergeAdded(checkIn, loaded, latest);
+            checkIn.UpdatedAt = DateTime.UtcNow;
+            connection.InsertOrReplace(checkIn);
+        });
     }
 
     public async Task<List<WorkoutSession>> GetWorkoutsAsync(DateOnly from, DateOnly to) =>
@@ -301,6 +310,14 @@ public class LocalTrackerStore : ITrackerStore
                     WaterLog.Set(checkIn, WaterLog.Add(WaterLog.Ounces(checkIn), entry.Amount));
                     break;
                 case RemoteEntry.Caffeine:
+                    // It's also listed by name with the day's food, so it's plain what was logged.
+                    var drink = new FoodEntry
+                    {
+                        Id = entry.Id, Time = time, Count = entry.Amount, CaffeineCups = 1,
+                        Text = string.IsNullOrWhiteSpace(entry.Text) ? FoodLog.UnnamedDrink : entry.Text.Trim(),
+                    };
+                    FoodLog.Validate(drink);
+                    connection.Insert(drink);
                     checkIn.CaffeineCups = Math.Clamp(checkIn.CaffeineCups + entry.Amount, 0, TrackerRules.MaxCaffeineCups);
                     if (checkIn.LastCaffeineTime == null || checkIn.LastCaffeineTime < time.TimeOfDay)
                         checkIn.LastCaffeineTime = time.TimeOfDay;

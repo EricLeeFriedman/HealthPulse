@@ -359,6 +359,7 @@ public static class ExportRestore
             ProteinGrams = protein,
             Quantity = loggedCount is > 0 ? count : (int?)null,
             Portion = Str(meal, "portion"),
+            CaffeineCups = Int(meal, "caffeineCups") is { } cups and > 0 ? Math.Max(1, cups / count) : null,
             PhotoDriveId = Str(meal, "photoDriveFileId"),
         };
         if (Str(meal, "id") is { Length: > 0 } id) entry.Id = id;
