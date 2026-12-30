@@ -258,7 +258,7 @@ public partial class HealthViewModel : ObservableObject
         await File.WriteAllTextAsync(path, json);
         await Share.Default.RequestAsync(new ShareFileRequest
         {
-            Title = "HealthPulse export",
+            Title = "Health Pulse export",
             File = new ShareFile(path)
         });
     });
@@ -294,7 +294,7 @@ public partial class HealthViewModel : ObservableObject
         }
         else
         {
-            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Pick a HealthPulse export (.json)" });
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Pick a Health Pulse export (.json)" });
             if (file == null) return;
             await using var stream = await file.OpenReadAsync();
             using var reader = new StreamReader(stream);

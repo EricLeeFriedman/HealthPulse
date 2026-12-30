@@ -12,7 +12,7 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 		<DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
 
-		<ApplicationTitle>HealthPulse</ApplicationTitle>
+		<ApplicationTitle>Health Pulse</ApplicationTitle>
 		<ApplicationId>com.ericfriedman.healthpulse</ApplicationId>
 		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
 		<!-- CI overrides this with the run number so each build installs as an update. -->
