@@ -15,7 +15,7 @@ public static class ActivityResultBridge
 
     static Activity CurrentActivity =>
         Microsoft.Maui.ApplicationModel.Platform.CurrentActivity
-        ?? throw new InvalidOperationException("HealthPulse isn't in the foreground.");
+        ?? throw new InvalidOperationException("Health Pulse isn't in the foreground.");
 
     public static Task<(Result ResultCode, Intent? Data)> StartAsync(Intent intent) =>
         Start((activity, code) =>

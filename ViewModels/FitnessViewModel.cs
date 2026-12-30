@@ -40,7 +40,7 @@ public partial class FitnessViewModel : ObservableObject
             var read = await HealthData.GetExerciseSessionsAsync(today.AddDays(-13), today);
             if (!read.CanRead)
             {
-                SyncText = "HealthPulse isn't allowed to read workouts. In Health Connect, open App permissions › HealthPulse and turn on Exercise, then tap Sync watch again.";
+                SyncText = "Health Pulse isn't allowed to read workouts. In Health Connect, open App permissions › Health Pulse and turn on Exercise, then tap Sync watch again.";
                 return;
             }
             var result = await WorkoutImporter.ImportDetailedAsync(Store, read.Sessions);

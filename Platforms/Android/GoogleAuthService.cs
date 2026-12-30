@@ -41,7 +41,7 @@ public class GoogleAuthService : IGoogleAuth
         if (result.HasResolution)
         {
             if (!interactive || result.PendingIntent == null)
-                throw new GoogleAuthRequiredException("Google Drive access needs to be approved again. Open HealthPulse and tap Sign in with Google.");
+                throw new GoogleAuthRequiredException("Google Drive access needs to be approved again. Open Health Pulse and tap Sign in with Google.");
 
             var (resultCode, data) = await ActivityResultBridge.StartIntentSenderAsync(result.PendingIntent.IntentSender);
             if (resultCode != Result.Ok)

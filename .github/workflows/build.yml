@@ -72,23 +72,25 @@ jobs:
             echo "args=" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build APK
+      - name: Build APK and Play bundle
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: >
           dotnet publish HealthPulse.csproj
           -f net10.0-android
           -c Release
-          -p:AndroidPackageFormats=apk
+          "-p:AndroidPackageFormats=aab%3Bapk"
           -p:ApplicationVersion=${{ github.run_number }}
           -p:ApplicationDisplayVersion=1.0.${{ github.run_number }}
           ${{ steps.signing.outputs.args }}
           -o out
 
-      - name: Name APK
+      - name: Name APK and bundle
         run: |
           apk=$(ls out/*-Signed.apk | head -1)
           cp "$apk" "HealthPulse-1.0.${{ github.run_number }}.apk"
+          aab=$(ls out/*-Signed.aab | head -1)
+          cp "$aab" "HealthPulse-1.0.${{ github.run_number }}.aab"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -96,12 +98,18 @@ jobs:
           path: HealthPulse-*.apk
           retention-days: 30
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HealthPulse-aab
+          path: HealthPulse-*.aab
+          retention-days: 30
+
       - name: Publish release (main only)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "v1.0.${{ github.run_number }}" HealthPulse-*.apk
+          gh release create "v1.0.${{ github.run_number }}" HealthPulse-*.apk HealthPulse-*.aab
           --title "HealthPulse 1.0.${{ github.run_number }}"
-          --notes "Built from ${{ github.sha }}. On your phone, open the APK to install or update."
+          --notes "Built from ${{ github.sha }}. On your phone, open the APK to install or update. The .aab is only for uploading to Google Play."
           --latest

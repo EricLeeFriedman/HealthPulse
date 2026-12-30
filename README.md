@@ -25,6 +25,12 @@ Each push to `main` builds an APK in GitHub Actions and publishes it as a [relea
 
 Updates install over the old version as long as the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` Actions secrets stay the same.
 
+### Google Play (internal testing)
+
+Each release also has `HealthPulse-1.0.N.aab`, the bundle to upload in Play Console under **Test and release → Testing → Internal testing**. Play needs the same app signing key as the APK, or neither can update the other.
+
+On Android 14 and newer, reminders and the nightly export can run late until you turn on **Settings → Apps → Special app access → Alarms & reminders → Health Pulse**.
+
 ## Moving to a new phone
 
 Everything you log lives on the phone, and the Drive export is the backup. To bring it to a new phone:
