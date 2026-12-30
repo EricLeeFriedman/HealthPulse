@@ -56,8 +56,11 @@ public static class DailyReminders
             var missing = new List<string>();
             if (checkIn?.Riboflavin != true) missing.Add("riboflavin");
             if (checkIn?.BComplex != true) missing.Add("B complex");
-            if (checkIn?.CoQ10 != true) missing.Add("CoQ10");
-            if (checkIn?.Magnesium != true) missing.Add("magnesium");
+            if (checkIn?.CoQ10Morning != true) missing.Add("morning CoQ10");
+            if (checkIn?.CoQ10Evening != true) missing.Add("evening CoQ10");
+            if (checkIn?.MagnesiumMorning != true) missing.Add("morning magnesium");
+            if (checkIn?.MagnesiumAfternoon != true) missing.Add("afternoon magnesium");
+            if (checkIn?.MagnesiumEvening != true) missing.Add("evening magnesium");
             tasks.Add(new("preventives", $"Take preventives ({string.Join(", ", missing)})"));
         }
 

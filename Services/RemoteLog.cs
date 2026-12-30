@@ -56,6 +56,10 @@ public class RemoteEntry
         var saidLastNight = logged.Hour < 4 && time.Value - logged.TimeOfDay > TimeSpan.FromHours(6);
         return (saidLastNight ? logged.Date.AddDays(-1) : logged.Date) + time.Value;
     }
+
+    /// <summary>It's for a day before the one it was said on, with no time of day given.</summary>
+    public bool IsForWholeEarlierDay(TimeZoneInfo zone) =>
+        string.IsNullOrEmpty(Time) && LocalTime(zone).Date < TimeZoneInfo.ConvertTime(LoggedAt, zone).Date;
 }
 
 /// <summary>
@@ -161,7 +165,7 @@ public class RemoteLog(HttpClient http, ITrackerStore store, ISettingsStore sett
             {
                 try
                 {
-                    if (await store.AddRemoteEntryAsync(entry, entry.LocalTime(Zone))) added++;
+                    if (await store.AddRemoteEntryAsync(entry, entry.LocalTime(Zone), entry.IsForWholeEarlierDay(Zone))) added++;
                 }
                 catch (ArgumentException exception)
                 {

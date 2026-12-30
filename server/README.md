@@ -18,7 +18,7 @@ Then tell Gemini, for example, "Log two eggs and a coffee in HealthPulse."
 | Say something like | Action | What it does in the app |
 | --- | --- | --- |
 | "Log two eggs and an americano at 9" | `log_food_and_drinks` | Lists each by name in the food log. Gemini works out whether a drink has caffeine or alcohol, and those and water count toward the day's totals. |
-| "I took all my preventatives" | `log_preventatives` | Ticks riboflavin, B complex, CoQ10 and magnesium, or only the ones named. |
+| "I took all my preventatives" | `log_preventatives` | Ticks riboflavin, B complex, CoQ10 and magnesium, or only the ones named. CoQ10 and magnesium tick the dose for the time of day you say it (morning before noon, evening from 5 PM; CoQ10 has no afternoon dose, so then it's the morning one), or every dose when it's about an earlier day. |
 | "I applied my Jublia" | `log_jublia` | Ticks Applied Jublia. |
 
 Any of these can be for another day, such as yesterday.

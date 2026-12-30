@@ -151,8 +151,11 @@ public partial class TodayViewModel : ObservableObject
         AlcoholDrinks = Math.Clamp(AlcoholDrinks + to.AlcoholDrinks - from.AlcoholDrinks, 0, TrackerRules.MaxAlcoholDrinks);
         Riboflavin |= to.Riboflavin && !from.Riboflavin;
         BComplex |= to.BComplex && !from.BComplex;
-        CoQ10 |= to.CoQ10 && !from.CoQ10;
-        Magnesium |= to.Magnesium && !from.Magnesium;
+        CoQ10Morning |= to.CoQ10Morning && !from.CoQ10Morning;
+        CoQ10Evening |= to.CoQ10Evening && !from.CoQ10Evening;
+        MagnesiumMorning |= to.MagnesiumMorning && !from.MagnesiumMorning;
+        MagnesiumAfternoon |= to.MagnesiumAfternoon && !from.MagnesiumAfternoon;
+        MagnesiumEvening |= to.MagnesiumEvening && !from.MagnesiumEvening;
         Jublia |= to.Jublia && !from.Jublia;
     }
 
@@ -384,8 +387,11 @@ public partial class TodayViewModel : ObservableObject
 
     [ObservableProperty] public partial bool Riboflavin { get; set; }
     [ObservableProperty] public partial bool BComplex { get; set; }
-    [ObservableProperty] public partial bool CoQ10 { get; set; }
-    [ObservableProperty] public partial bool Magnesium { get; set; }
+    [ObservableProperty] public partial bool CoQ10Morning { get; set; }
+    [ObservableProperty] public partial bool CoQ10Evening { get; set; }
+    [ObservableProperty] public partial bool MagnesiumMorning { get; set; }
+    [ObservableProperty] public partial bool MagnesiumAfternoon { get; set; }
+    [ObservableProperty] public partial bool MagnesiumEvening { get; set; }
 
     /// <summary>Kept so an existing value survives saves; protein is estimated from meals in the daily review.</summary>
     public string ProteinGrams { get; set; } = "";
@@ -698,8 +704,11 @@ public partial class TodayViewModel : ObservableObject
         StressIndex = c.Stress ?? 0;
         Riboflavin = c.Riboflavin;
         BComplex = c.BComplex;
-        CoQ10 = c.CoQ10;
-        Magnesium = c.Magnesium;
+        CoQ10Morning = c.CoQ10Morning;
+        CoQ10Evening = c.CoQ10Evening;
+        MagnesiumMorning = c.MagnesiumMorning;
+        MagnesiumAfternoon = c.MagnesiumAfternoon;
+        MagnesiumEvening = c.MagnesiumEvening;
         ProteinGrams = c.ProteinGrams?.ToString(CultureInfo.CurrentCulture) ?? "";
         MobilityDone = c.MobilityDone;
         Jublia = c.Jublia;
@@ -740,7 +749,9 @@ public partial class TodayViewModel : ObservableObject
     [RelayCommand]
     void AllSupplements()
     {
-        Riboflavin = BComplex = CoQ10 = Magnesium = true;
+        Riboflavin = BComplex = true;
+        CoQ10Morning = CoQ10Evening = true;
+        MagnesiumMorning = MagnesiumAfternoon = MagnesiumEvening = true;
     }
 
     [RelayCommand]
@@ -801,8 +812,11 @@ public partial class TodayViewModel : ObservableObject
         Stress = StressIndex > 0 ? StressIndex : null,
         Riboflavin = Riboflavin,
         BComplex = BComplex,
-        CoQ10 = CoQ10,
-        Magnesium = Magnesium,
+        CoQ10Morning = CoQ10Morning,
+        CoQ10Evening = CoQ10Evening,
+        MagnesiumMorning = MagnesiumMorning,
+        MagnesiumAfternoon = MagnesiumAfternoon,
+        MagnesiumEvening = MagnesiumEvening,
         ProteinGrams = TrackerRules.ParseInt(ProteinGrams, "Protein"),
         MobilityDone = MobilityDone,
         Jublia = Jublia,

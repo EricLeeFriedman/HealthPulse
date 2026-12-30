@@ -41,9 +41,10 @@ public interface ITrackerStore
 
     /// <summary>
     /// Adds an entry logged through Gemini to the day of <paramref name="time"/> (local).
+    /// CoQ10 and magnesium tick the dose for that time of day, or every dose with <paramref name="wholeDay"/>.
     /// Returns false, changing nothing, when that entry was added before.
     /// </summary>
-    Task<bool> AddRemoteEntryAsync(RemoteEntry entry, DateTime time);
+    Task<bool> AddRemoteEntryAsync(RemoteEntry entry, DateTime time, bool wholeDay = false);
 
     /// <summary>Day swaps with dates in the range.</summary>
     Task<List<PlanSwap>> GetPlanSwapsAsync(DateOnly from, DateOnly to);
@@ -74,6 +75,7 @@ public class LocalTrackerStore : ITrackerStore
         {
             if (initialized) return;
             await Database.CreateTableAsync<DailyCheckIn>();
+            await SplitDosesAsync();
             await Database.CreateTableAsync<WorkoutSession>();
             await Database.CreateTableAsync<WorkoutSet>();
             await Database.CreateTableAsync<BodyMeasurement>();
@@ -88,6 +90,26 @@ public class LocalTrackerStore : ITrackerStore
         {
             initLock.Release();
         }
+    }
+
+    /// <summary>
+    /// CoQ10 and magnesium used to be one checkbox each. Days ticked then count as fully taken, except today,
+    /// where the tick is the morning dose and the later ones are still to come.
+    /// </summary>
+    async Task SplitDosesAsync()
+    {
+        var columns = await Database.GetTableInfoAsync(nameof(DailyCheckIn));
+        if (!columns.Any(c => c.Name == "Magnesium")) return; // a database made after the split
+        // The new columns are empty only on rows saved before the split.
+        await Database.ExecuteAsync("""
+            UPDATE DailyCheckIn SET
+                CoQ10Morning = COALESCE(CoQ10, 0),
+                CoQ10Evening = CASE WHEN Date < ?1 THEN COALESCE(CoQ10, 0) ELSE 0 END,
+                MagnesiumMorning = COALESCE(Magnesium, 0),
+                MagnesiumAfternoon = CASE WHEN Date < ?1 THEN COALESCE(Magnesium, 0) ELSE 0 END,
+                MagnesiumEvening = CASE WHEN Date < ?1 THEN COALESCE(Magnesium, 0) ELSE 0 END
+            WHERE MagnesiumMorning IS NULL
+            """, DailyCheckIn.Key(DateOnly.FromDateTime(DateTime.Now)));
     }
 
     static DateTime Start(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
@@ -286,7 +308,7 @@ public class LocalTrackerStore : ITrackerStore
         await Database.DeleteAsync<FoodEntry>(id);
     }
 
-    public async Task<bool> AddRemoteEntryAsync(RemoteEntry entry, DateTime time)
+    public async Task<bool> AddRemoteEntryAsync(RemoteEntry entry, DateTime time, bool wholeDay = false)
     {
         await InitAsync();
         var added = false;
@@ -331,8 +353,18 @@ public class LocalTrackerStore : ITrackerStore
                     var taken = (entry.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     checkIn.Riboflavin |= taken.Contains("riboflavin");
                     checkIn.BComplex |= taken.Contains("b_complex");
-                    checkIn.CoQ10 |= taken.Contains("coq10");
-                    checkIn.Magnesium |= taken.Contains("magnesium");
+                    var evening = time.Hour >= 17;
+                    if (taken.Contains("coq10"))
+                    {
+                        checkIn.CoQ10Morning |= wholeDay || !evening;
+                        checkIn.CoQ10Evening |= wholeDay || evening;
+                    }
+                    if (taken.Contains("magnesium"))
+                    {
+                        checkIn.MagnesiumMorning |= wholeDay || time.Hour < 12;
+                        checkIn.MagnesiumAfternoon |= wholeDay || (time.Hour >= 12 && !evening);
+                        checkIn.MagnesiumEvening |= wholeDay || evening;
+                    }
                     break;
                 case RemoteEntry.Jublia:
                     checkIn.Jublia = true;

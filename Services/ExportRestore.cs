@@ -336,8 +336,14 @@ public static class ExportRestore
         {
             checkIn.Riboflavin = Bool(s, "riboflavin") ?? false;
             checkIn.BComplex = Bool(s, "bComplex") ?? false;
-            checkIn.CoQ10 = Bool(s, "coQ10") ?? false;
-            checkIn.Magnesium = Bool(s, "magnesium") ?? false;
+            // Exports from before the doses were split only say whether the day's CoQ10 and magnesium were taken.
+            var coQ10 = Bool(s, "coQ10") ?? false;
+            checkIn.CoQ10Morning = Bool(s, "coQ10Morning") ?? coQ10;
+            checkIn.CoQ10Evening = Bool(s, "coQ10Evening") ?? coQ10;
+            var magnesium = Bool(s, "magnesium") ?? false;
+            checkIn.MagnesiumMorning = Bool(s, "magnesiumMorning") ?? magnesium;
+            checkIn.MagnesiumAfternoon = Bool(s, "magnesiumAfternoon") ?? magnesium;
+            checkIn.MagnesiumEvening = Bool(s, "magnesiumEvening") ?? magnesium;
         }
         return checkIn;
     }

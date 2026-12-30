@@ -256,7 +256,14 @@ public class HealthExportService
                     firstMeal = Clock(c.FirstMealTime),
                     alcoholDrinks = c.AlcoholDrinks,
                     stress = c.Stress,
-                    supplements = new { riboflavin = c.Riboflavin, bComplex = c.BComplex, coQ10 = c.CoQ10, magnesium = c.Magnesium },
+                    // coQ10 and magnesium are true once every dose of the day was taken.
+                    supplements = new
+                    {
+                        riboflavin = c.Riboflavin, bComplex = c.BComplex,
+                        coQ10 = c.CoQ10, coQ10Morning = c.CoQ10Morning, coQ10Evening = c.CoQ10Evening,
+                        magnesium = c.Magnesium, magnesiumMorning = c.MagnesiumMorning,
+                        magnesiumAfternoon = c.MagnesiumAfternoon, magnesiumEvening = c.MagnesiumEvening
+                    },
                     allSupplements = c.AllSupplementsTaken,
                     proteinGrams = c.ProteinGrams,
                     proteinStatus = c.ProteinGrams.HasValue ? TrackerRules.Protein(c.ProteinGrams).ToString() : null,
