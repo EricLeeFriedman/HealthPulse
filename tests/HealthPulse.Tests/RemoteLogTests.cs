@@ -77,7 +77,7 @@ public sealed class RemoteLogTests : IAsyncLifetime
         await store.SaveCheckInAsync(new DailyCheckIn
         {
             Date = "2026-12-25", CaffeineCups = 1, LastCaffeineTime = new TimeSpan(9, 0, 0), WaterOunces = 40, WaterGlasses = 5,
-            Stress = 2, Magnesium = true,
+            Stress = 2, MagnesiumMorning = true,
         });
         server.Waiting =
         [
@@ -94,7 +94,7 @@ public sealed class RemoteLogTests : IAsyncLifetime
         Assert.Equal(7, day.WaterGlasses);
         Assert.Equal(new TimeSpan(8, 5, 0), day.FirstMealTime);
         Assert.Equal(2, day.Stress);
-        Assert.True(day.Magnesium);
+        Assert.True(day.MagnesiumMorning);
         Assert.Equal(8, (await store.GetCheckInAsync(Day.AddDays(-1))).WaterOunces);
         var foods = await store.GetFoodAsync(Day, Day);
         Assert.Equal("☕ americano", foods[0].Display);
@@ -126,12 +126,12 @@ public sealed class RemoteLogTests : IAsyncLifetime
         await ConnectAsync();
 
         var edited = loaded.Copy();
-        edited.Magnesium = true;
+        edited.MagnesiumMorning = true;
         WaterLog.Set(edited, 8);
         await store.SaveCheckInAsync(edited, loaded);
 
         var day = await store.GetCheckInAsync(Day);
-        Assert.True(day.Magnesium);
+        Assert.True(day.MagnesiumMorning);
         Assert.Equal(1, day.CaffeineCups);
         Assert.Equal(new TimeSpan(9, 0, 0), day.LastCaffeineTime);
         Assert.Equal(24, day.WaterOunces);
@@ -158,14 +158,32 @@ public sealed class RemoteLogTests : IAsyncLifetime
 
         var day = await store.GetCheckInAsync(Day);
         Assert.Equal((3, 1), (day.AlcoholDrinks, day.CaffeineCups));
-        Assert.True(day.AllSupplementsTaken);
+        // Said at 18:30, so the evening doses.
+        Assert.True(day.Riboflavin && day.BComplex && day.CoQ10Evening && day.MagnesiumEvening);
+        Assert.False(day.CoQ10Morning || day.MagnesiumMorning || day.MagnesiumAfternoon);
         Assert.True(day.Jublia);
         Assert.Null(day.FirstMealTime);
         var foods = (await store.GetFoodAsync(Day, Day)).Select(f => f.Display).ToHashSet();
         Assert.True(foods.SetEquals(["🍷 2 × beer", "🍷 espresso martini", "🥤 decaf"]), string.Join("; ", foods));
         var before = await store.GetCheckInAsync(Day.AddDays(-1));
+        // Said about an earlier day as a whole, so every dose.
         Assert.True(before.CoQ10);
-        Assert.False(before.Magnesium);
+        Assert.False(before.MagnesiumMorning || before.MagnesiumAfternoon || before.MagnesiumEvening);
+    }
+
+    [Theory]
+    [InlineData(8, true, false, true, false, false)]
+    [InlineData(14, true, false, false, true, false)]
+    [InlineData(21, false, true, false, false, true)]
+    public async Task Preventatives_TickTheDoseForTheTimeOfDay(int hour, bool coQ10Morning, bool coQ10Evening,
+        bool magnesiumMorning, bool magnesiumAfternoon, bool magnesiumEvening)
+    {
+        var entry = new RemoteEntry { Id = "a", Kind = RemoteEntry.Preventatives, Text = "coq10,magnesium", Amount = 2 };
+        Assert.True(await store.AddRemoteEntryAsync(entry, Day.ToDateTime(new TimeOnly(hour, 0))));
+        var day = await store.GetCheckInAsync(Day);
+        Assert.Equal((coQ10Morning, coQ10Evening), (day.CoQ10Morning, day.CoQ10Evening));
+        Assert.Equal((magnesiumMorning, magnesiumAfternoon, magnesiumEvening),
+            (day.MagnesiumMorning, day.MagnesiumAfternoon, day.MagnesiumEvening));
     }
 
     [Fact]
@@ -180,16 +198,16 @@ public sealed class RemoteLogTests : IAsyncLifetime
     [Fact]
     public void Merge_KeepsTicksFromBothSides()
     {
-        var loaded = new DailyCheckIn { Date = "2026-12-25", Magnesium = true, AlcoholDrinks = 1 };
+        var loaded = new DailyCheckIn { Date = "2026-12-25", MagnesiumMorning = true, AlcoholDrinks = 1 };
         var latest = loaded.Copy();
-        latest.Jublia = latest.CoQ10 = true;
+        latest.Jublia = latest.CoQ10Morning = true;
         latest.AlcoholDrinks = 2;
         var edited = loaded.Copy();
-        edited.Magnesium = false;
+        edited.MagnesiumMorning = false;
         edited.Riboflavin = true;
         TrackerRules.MergeAdded(edited, loaded, latest);
-        Assert.True(edited.Jublia && edited.CoQ10 && edited.Riboflavin);
-        Assert.False(edited.Magnesium);
+        Assert.True(edited.Jublia && edited.CoQ10Morning && edited.Riboflavin);
+        Assert.False(edited.MagnesiumMorning);
         Assert.Equal(2, edited.AlcoholDrinks);
     }
 

@@ -41,7 +41,7 @@ public sealed class RestoreTests : IAsyncLifetime
         {
             Date = "2026-11-24", CaffeineCups = 2, LastCaffeineTime = new TimeSpan(13, 5, 0), WaterGlasses = 5, WaterOunces = 40,
             FirstMealTime = new TimeSpan(8, 30, 0), AlcoholDrinks = 1, Stress = 3, Riboflavin = true, BComplex = true,
-            CoQ10 = false, Magnesium = true, ProteinGrams = 120, MobilityDone = false, Jublia = true, Notes = "Long day"
+            CoQ10Morning = true, MagnesiumMorning = true, MagnesiumEvening = true, ProteinGrams = 120, MobilityDone = false, Jublia = true, Notes = "Long day"
         });
         // Saved before ounces existed: only glasses.
         await oldStore.SaveCheckInAsync(new DailyCheckIn { Date = "2026-11-25", WaterGlasses = 6 });
@@ -132,8 +132,8 @@ public sealed class RestoreTests : IAsyncLifetime
         Assert.Equal(new TimeSpan(8, 30, 0), checkIn.FirstMealTime);
         Assert.Equal(1, checkIn.AlcoholDrinks);
         Assert.Equal(3, checkIn.Stress);
-        Assert.True(checkIn.Riboflavin && checkIn.BComplex && checkIn.Magnesium);
-        Assert.False(checkIn.CoQ10);
+        Assert.True(checkIn.Riboflavin && checkIn.BComplex && checkIn.CoQ10Morning && checkIn.MagnesiumMorning && checkIn.MagnesiumEvening);
+        Assert.False(checkIn.CoQ10Evening || checkIn.MagnesiumAfternoon);
         Assert.Equal(120, checkIn.ProteinGrams);
         Assert.True(checkIn.Jublia);
         Assert.Equal("Long day", checkIn.Notes);

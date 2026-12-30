@@ -29,8 +29,19 @@ public class DailyCheckIn
 
     public bool Riboflavin { get; set; }
     public bool BComplex { get; set; }
-    public bool CoQ10 { get; set; }
-    public bool Magnesium { get; set; }
+    public bool CoQ10Morning { get; set; }
+    public bool CoQ10Evening { get; set; }
+    public bool MagnesiumMorning { get; set; }
+    public bool MagnesiumAfternoon { get; set; }
+    public bool MagnesiumEvening { get; set; }
+
+    /// <summary>The whole day's CoQ10 was taken.</summary>
+    [Ignore]
+    public bool CoQ10 => CoQ10Morning && CoQ10Evening;
+
+    /// <summary>The whole day's magnesium was taken.</summary>
+    [Ignore]
+    public bool Magnesium => MagnesiumMorning && MagnesiumAfternoon && MagnesiumEvening;
 
     /// <summary>Rough protein estimate in grams.</summary>
     public int? ProteinGrams { get; set; }

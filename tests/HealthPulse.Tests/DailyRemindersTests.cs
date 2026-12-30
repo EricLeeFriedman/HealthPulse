@@ -12,7 +12,8 @@ public class DailyRemindersTests
     static DailyCheckIn Done(DateOnly date) => new()
     {
         Date = DailyCheckIn.Key(date),
-        Riboflavin = true, BComplex = true, CoQ10 = true, Magnesium = true,
+        Riboflavin = true, BComplex = true, CoQ10Morning = true, CoQ10Evening = true,
+        MagnesiumMorning = true, MagnesiumAfternoon = true, MagnesiumEvening = true,
         Jublia = true,
         ProteinGrams = 130,
         UpdatedAt = DateTime.UtcNow,
@@ -36,7 +37,7 @@ public class DailyRemindersTests
         var tasks = DailyReminders.OpenTasks(Monday, new DailyCheckIn { UpdatedAt = DateTime.MinValue }, [], null);
 
         Assert.Equal(new[] { "preventives", "jublia", "workout", "checkin", "measure" }, tasks.Select(t => t.Key));
-        Assert.Contains("riboflavin, B complex, CoQ10, magnesium", tasks[0].Text);
+        Assert.Contains("riboflavin, B complex, morning CoQ10, evening CoQ10, morning magnesium, afternoon magnesium, evening magnesium", tasks[0].Text);
         Assert.Equal("Apply Jublia", tasks[1].Text);
         Assert.Equal("Do today's workout: Strength A", tasks[2].Text);
     }
@@ -52,9 +53,9 @@ public class DailyRemindersTests
     public void PartialPreventives_NamesOnlyTheMissingOnes()
     {
         var checkIn = Done(Monday);
-        checkIn.CoQ10 = false;
+        checkIn.CoQ10Evening = false;
         var task = Assert.Single(DailyReminders.OpenTasks(Monday, checkIn, [Workout(Monday, WorkoutPlan.StrengthA)], Monday));
-        Assert.Equal("Take preventives (CoQ10)", task.Text);
+        Assert.Equal("Take preventives (evening CoQ10)", task.Text);
     }
 
     [Fact]
@@ -68,8 +69,8 @@ public class DailyRemindersTests
         Assert.True(checkIn.AllSupplementsTaken);
 
         checkIn.Jublia = true;
-        checkIn.Magnesium = false;
-        Assert.Equal("Take preventives (magnesium)", Assert.Single(DailyReminders.OpenTasks(Saturday, checkIn, [], Saturday)).Text);
+        checkIn.MagnesiumAfternoon = false;
+        Assert.Equal("Take preventives (afternoon magnesium)", Assert.Single(DailyReminders.OpenTasks(Saturday, checkIn, [], Saturday)).Text);
     }
 
     [Fact]

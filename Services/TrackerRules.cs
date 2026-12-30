@@ -48,8 +48,11 @@ public static class TrackerRules
         // Newly ticked since: tick it here too. Anything already ticked when loaded is the edit's to change.
         edited.Riboflavin |= latest.Riboflavin && !loaded.Riboflavin;
         edited.BComplex |= latest.BComplex && !loaded.BComplex;
-        edited.CoQ10 |= latest.CoQ10 && !loaded.CoQ10;
-        edited.Magnesium |= latest.Magnesium && !loaded.Magnesium;
+        edited.CoQ10Morning |= latest.CoQ10Morning && !loaded.CoQ10Morning;
+        edited.CoQ10Evening |= latest.CoQ10Evening && !loaded.CoQ10Evening;
+        edited.MagnesiumMorning |= latest.MagnesiumMorning && !loaded.MagnesiumMorning;
+        edited.MagnesiumAfternoon |= latest.MagnesiumAfternoon && !loaded.MagnesiumAfternoon;
+        edited.MagnesiumEvening |= latest.MagnesiumEvening && !loaded.MagnesiumEvening;
         edited.Jublia |= latest.Jublia && !loaded.Jublia;
     }
 

@@ -258,15 +258,23 @@
                         <Label Text="Supplements" Style="{StaticResource CardTitle}" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text="All taken" Style="{StaticResource SecondaryButton}" Command="{Binding AllSupplementsCommand}" />
                     </Grid>
-                    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="4">
+                    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4">
                         <CheckBox IsChecked="{Binding Riboflavin}" Color="#0F766E" />
                         <Label Grid.Column="1" Text="Riboflavin" VerticalOptions="Center" />
                         <CheckBox Grid.Column="2" IsChecked="{Binding BComplex}" Color="#0F766E" />
                         <Label Grid.Column="3" Text="B complex" VerticalOptions="Center" />
-                        <CheckBox Grid.Row="1" IsChecked="{Binding CoQ10}" Color="#0F766E" />
-                        <Label Grid.Row="1" Grid.Column="1" Text="CoQ10" VerticalOptions="Center" />
-                        <CheckBox Grid.Row="1" Grid.Column="2" IsChecked="{Binding Magnesium}" Color="#0F766E" />
-                        <Label Grid.Row="1" Grid.Column="3" Text="Magnesium" VerticalOptions="Center" />
+                        <Label Grid.Row="1" Grid.ColumnSpan="4" Text="Magnesium" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                        <CheckBox Grid.Row="2" IsChecked="{Binding MagnesiumMorning}" Color="#0F766E" />
+                        <Label Grid.Row="2" Grid.Column="1" Text="Morning" VerticalOptions="Center" />
+                        <CheckBox Grid.Row="2" Grid.Column="2" IsChecked="{Binding MagnesiumAfternoon}" Color="#0F766E" />
+                        <Label Grid.Row="2" Grid.Column="3" Text="Afternoon" VerticalOptions="Center" />
+                        <CheckBox Grid.Row="3" IsChecked="{Binding MagnesiumEvening}" Color="#0F766E" />
+                        <Label Grid.Row="3" Grid.Column="1" Text="Evening" VerticalOptions="Center" />
+                        <Label Grid.Row="4" Grid.ColumnSpan="4" Text="CoQ10" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                        <CheckBox Grid.Row="5" IsChecked="{Binding CoQ10Morning}" Color="#0F766E" />
+                        <Label Grid.Row="5" Grid.Column="1" Text="Morning" VerticalOptions="Center" />
+                        <CheckBox Grid.Row="5" Grid.Column="2" IsChecked="{Binding CoQ10Evening}" Color="#0F766E" />
+                        <Label Grid.Row="5" Grid.Column="3" Text="Evening" VerticalOptions="Center" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>

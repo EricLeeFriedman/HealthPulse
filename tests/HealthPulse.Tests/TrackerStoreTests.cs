@@ -32,7 +32,8 @@ public sealed class TrackerStoreTests : IAsyncLifetime
         {
             Date = "2026-11-17", CaffeineCups = 3, LastCaffeineTime = new TimeSpan(12, 15, 0),
             WaterGlasses = 6, FirstMealTime = new TimeSpan(12, 0, 0), AlcoholDrinks = 1, Stress = 3,
-            Riboflavin = true, BComplex = true, CoQ10 = true, Magnesium = true, ProteinGrams = 110, MobilityDone = true, Jublia = true
+            Riboflavin = true, BComplex = true, CoQ10Morning = true, CoQ10Evening = true,
+            MagnesiumMorning = true, MagnesiumAfternoon = true, MagnesiumEvening = true, ProteinGrams = 110, MobilityDone = true, Jublia = true
         });
 
         var saved = await store.GetCheckInAsync(day);
@@ -51,6 +52,37 @@ public sealed class TrackerStoreTests : IAsyncLifetime
         var range = await store.GetCheckInsAsync(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
         Assert.Equal(2, Assert.Single(range).CaffeineCups);
         Assert.Empty(await store.GetCheckInsAsync(new DateOnly(2026, 11, 18), new DateOnly(2026, 11, 30)));
+    }
+
+    [Fact]
+    public async Task CheckIn_DaysFromBeforeTheDosesWereSplit_KeepTheirTicks()
+    {
+        // A database from when CoQ10 and magnesium were one checkbox each.
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        await store.Database.ExecuteAsync(
+            "create table DailyCheckIn (Date varchar primary key not null, CaffeineCups integer, WaterGlasses integer, " +
+            "AlcoholDrinks integer, Riboflavin integer, BComplex integer, CoQ10 integer, Magnesium integer, UpdatedAt bigint)");
+        foreach (var (date, coQ10, magnesium) in new[] { ("2026-11-17", 1, 1), ("2026-11-18", 0, 1), (DailyCheckIn.Key(today), 1, 1) })
+            await store.Database.ExecuteAsync("insert into DailyCheckIn values (?, 0, 0, 0, 1, 1, ?, ?, ?)",
+                date, coQ10, magnesium, DateTime.UtcNow.Ticks);
+
+        Assert.True((await store.GetCheckInAsync(new DateOnly(2026, 11, 17))).AllSupplementsTaken);
+        var partial = await store.GetCheckInAsync(new DateOnly(2026, 11, 18));
+        Assert.True(partial.Magnesium);
+        Assert.False(partial.CoQ10Morning || partial.CoQ10Evening);
+        // Today's tick was the morning dose; the rest is still to come.
+        var now = await store.GetCheckInAsync(today);
+        Assert.True(now.CoQ10Morning && now.MagnesiumMorning);
+        Assert.False(now.CoQ10Evening || now.MagnesiumAfternoon || now.MagnesiumEvening);
+
+        // Opening the app again leaves later edits alone.
+        partial.MagnesiumEvening = false;
+        await store.SaveCheckInAsync(partial);
+        await store.Database.CloseAsync();
+        store = new LocalTrackerStore(path);
+        partial = await store.GetCheckInAsync(new DateOnly(2026, 11, 18));
+        Assert.True(partial.MagnesiumMorning && partial.MagnesiumAfternoon);
+        Assert.False(partial.MagnesiumEvening);
     }
 
     [Fact]
