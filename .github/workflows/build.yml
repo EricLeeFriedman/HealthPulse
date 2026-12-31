@@ -127,8 +127,8 @@ jobs:
       id-token: write
     env:
       # Printed by tools/play-setup.sh. Not secrets: Google only accepts them from this repo's main branch.
-      PLAY_SERVICE_ACCOUNT: ''
-      PLAY_IDENTITY_PROVIDER: ''
+      PLAY_SERVICE_ACCOUNT: play-publisher@healthpulse-play-1798687552.iam.gserviceaccount.com
+      PLAY_IDENTITY_PROVIDER: projects/1027962578008/locations/global/workloadIdentityPools/github/providers/healthpulse
     steps:
       - name: Say if Google Play isn't connected yet
         if: env.PLAY_IDENTITY_PROVIDER == ''

@@ -55,10 +55,10 @@ PLAY_IDENTITY_PROVIDER: $pool/providers/$PROVIDER
 EOF
 }
 
-# New Google Cloud resources take a few seconds to be visible everywhere.
+# New Google Cloud resources can take a couple of minutes to work everywhere.
 retry() {
   local try
-  for try in 1 2 3 4 5; do
+  for try in {1..18}; do
     "$@" </dev/null && return
     echo "Google isn't ready yet, trying again..."
     sleep 10
