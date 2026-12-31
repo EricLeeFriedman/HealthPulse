@@ -30,8 +30,15 @@ export async function publish({ bundle, name, token, status, base = 'https://and
     track: TRACK,
     releases: [{ name, status, versionCodes: [String(versionCode)] }],
   }));
-  // Nothing changes on Play until this commit.
-  await call('Committing the release', 'POST', `${app}/${id}:commit`);
+  // Nothing changes on Play until this commit. After a rejected review, Play only takes
+  // commits that leave the app's pending changes unsent, and refuses that flag otherwise.
+  const commit = (query = '') => call('Committing the release', 'POST', `${app}/${id}:commit${query}`);
+  try {
+    await commit('?changesNotSentForReview=true');
+  } catch (error) {
+    if (!/changesNotSentForReview must not be set/i.test(error.message)) throw error;
+    await commit();
+  }
   return versionCode;
 }
 

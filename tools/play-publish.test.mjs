@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import { publishOrDraft } from './play-publish.mjs';
 
 // A stand-in for Play. `commitError` is what it answers when a completed release is committed.
-async function withPlay(commitError, run) {
+// `rejected` is an app whose last review failed: it needs the flag that other apps refuse.
+async function withPlay(commitError, run, { rejected = false } = {}) {
   const seen = [];
   let status;
   const server = createServer(async (req, res) => {
@@ -23,9 +24,20 @@ async function withPlay(commitError, run) {
       const [release] = JSON.parse(body).releases;
       assert.deepEqual(release.versionCodes, ['81']);
       status = release.status;
-    } else if (req.url.endsWith(':commit') && commitError && status === 'completed') {
-      code = 400;
-      reply = { error: { message: commitError } };
+    } else if (req.url.includes(':commit')) {
+      const unsent = req.url.endsWith('?changesNotSentForReview=true');
+      let message;
+      if (unsent && !rejected) {
+        message = 'Changes are sent for review automatically. The query parameter changesNotSentForReview must not be set.';
+      } else if (!unsent && rejected) {
+        message = 'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.';
+      } else if (status === 'completed') {
+        message = commitError;
+      }
+      if (message) {
+        code = 400;
+        reply = { error: { message } };
+      }
     }
     res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
   });
@@ -43,9 +55,15 @@ const options = (base) => ({ bundle: Buffer.from('aab'), name: '1.0.81', token: 
 test('rolls the bundle out to internal testing', () => withPlay(null, async (base, seen) => {
   assert.deepEqual(await publishOrDraft(options(base)), { versionCode: 81, status: 'completed' });
   assert.deepEqual(seen, [
-    'POST edits', 'POST edits/e1/bundles?uploadType=media', 'PUT edits/e1/tracks/internal', 'POST edits/e1:commit',
+    'POST edits', 'POST edits/e1/bundles?uploadType=media', 'PUT edits/e1/tracks/internal',
+    'POST edits/e1:commit?changesNotSentForReview=true', 'POST edits/e1:commit',
   ]);
 }));
+
+test('after a rejected review, publishes without resubmitting the app', () => withPlay(null, async (base, seen) => {
+  assert.deepEqual(await publishOrDraft(options(base)), { versionCode: 81, status: 'completed' });
+  assert.equal(seen.at(-1), 'POST edits/e1:commit?changesNotSentForReview=true');
+}, { rejected: true }));
 
 test('leaves a draft release while Play still calls the app a draft', () =>
   withPlay('Only releases with status draft may be created on draft app.', async (base) => {
@@ -54,5 +72,5 @@ test('leaves a draft release while Play still calls the app a draft', () =>
 
 test('reports any other refusal', () => withPlay('The caller does not have permission', async (base, seen) => {
   await assert.rejects(publishOrDraft(options(base)), /does not have permission/);
-  assert.equal(seen.length, 4);
+  assert.equal(seen.length, 5);
 }));
