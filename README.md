@@ -27,7 +27,15 @@ Updates install over the old version as long as the `ANDROID_KEYSTORE_BASE64` an
 
 ### Google Play (internal testing)
 
-Each release also has `HealthPulse-1.0.N.aab`, the bundle to upload in Play Console under **Test and release → Testing → Internal testing**. Play needs the same app signing key as the APK, or neither can update the other.
+Each release also has `HealthPulse-1.0.N.aab`, the bundle for Google Play. Once Play is connected, each push to `main` also publishes it to **Test and release → Testing → Internal testing**. Play needs the same app signing key as the APK, or neither can update the other.
+
+To connect Play (once):
+
+1. In [Google Cloud Shell](https://shell.cloud.google.com), run `curl -fsSL https://raw.githubusercontent.com/EricLeeFriedman/HealthPulse/main/tools/play-setup.sh | bash`. It makes a robot account that only this repo's `main` branch can use, with no key to store.
+2. In Play Console under **Users and permissions**, invite the robot account's email with the **Release apps to testing tracks** permission for Health Pulse.
+3. Put the two values it prints in the `play` job in `.github/workflows/build.yml`.
+
+Until the app passes its first Play review, Play may only accept uploads as drafts. The run then shows a warning, and you roll the release out yourself in Play Console.
 
 On Android 14 and newer, reminders and the nightly export can run late until you turn on **Settings → Apps → Special app access → Alarms & reminders → Health Pulse**.
 

@@ -36,6 +36,9 @@ jobs:
         run: node --test
       - name: Check it bundles for Cloudflare
         run: npx --yes wrangler@4 deploy --dry-run
+      - name: Test the Google Play upload
+        working-directory: tools
+        run: node --test
 
   build:
     needs: server
@@ -112,3 +115,46 @@ jobs:
           --title "HealthPulse 1.0.${{ github.run_number }}"
           --notes "Built from ${{ github.sha }}. On your phone, open the APK to install or update. The .aab is only for uploading to Google Play."
           --latest
+
+  play:
+    name: Publish to Google Play internal testing
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # Printed by tools/play-setup.sh. Not secrets: Google only accepts them from this repo's main branch.
+      PLAY_SERVICE_ACCOUNT: ''
+      PLAY_IDENTITY_PROVIDER: ''
+    steps:
+      - name: Say if Google Play isn't connected yet
+        if: env.PLAY_IDENTITY_PROVIDER == ''
+        run: echo "::notice::Google Play isn't connected yet, so nothing was uploaded. See the README."
+
+      - uses: actions/checkout@v4
+        if: env.PLAY_IDENTITY_PROVIDER != ''
+
+      - uses: actions/download-artifact@v4
+        if: env.PLAY_IDENTITY_PROVIDER != ''
+        with:
+          name: HealthPulse-aab
+
+      - name: Sign in to Google
+        id: auth
+        if: env.PLAY_IDENTITY_PROVIDER != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.PLAY_IDENTITY_PROVIDER }}
+          service_account: ${{ env.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+
+      - name: Upload and roll out
+        if: env.PLAY_IDENTITY_PROVIDER != ''
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node tools/play-publish.mjs "HealthPulse-1.0.${{ github.run_number }}.aab" "1.0.${{ github.run_number }}"
