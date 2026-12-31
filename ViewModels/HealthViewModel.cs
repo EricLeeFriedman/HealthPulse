@@ -129,6 +129,13 @@ public partial class HealthViewModel : ObservableObject
         }
     }
 
+    /// <summary>The same policy the Play listing links to; Google Play wants it reachable from the app.</summary>
+    const string PrivacyPolicyUrl = "https://github.com/EricLeeFriedman/HealthPulse/blob/main/docs/privacy.md";
+
+    [RelayCommand]
+    Task OpenPrivacyPolicyAsync() => RunAsync("Opening the privacy policy",
+        () => Browser.Default.OpenAsync(new Uri(PrivacyPolicyUrl), BrowserLaunchMode.SystemPreferred));
+
     async Task RefreshConnectionAsync()
     {
         switch (HealthData.GetAvailability())
