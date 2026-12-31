@@ -1,12 +1,12 @@
 ---
-title: HealthPulse Privacy Policy
+title: Health Pulse Privacy Policy
 ---
 
-# HealthPulse Privacy Policy
+# Health Pulse Privacy Policy
 
 _Last updated: December 25, 2026 (optional Gemini logging)_
 
-HealthPulse ("the app") is a personal, open-source Android app for logging migraines and reviewing them next to health data. This policy explains what data the app uses and where it goes.
+Health Pulse ("the app") is a personal, open-source Android app for logging migraines and reviewing them next to health data. This policy explains what data the app uses and where it goes.
 
 ## Summary
 

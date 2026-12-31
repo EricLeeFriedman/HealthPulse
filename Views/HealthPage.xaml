@@ -70,6 +70,9 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <Button Text="Privacy policy" BackgroundColor="Transparent" TextColor="#0F766E"
+                        Command="{Binding OpenPrivacyPolicyCommand}" />
+
                 <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="#0F766E" />
                 <Label Text="Last 14 days" Style="{StaticResource CardTitle}" />
             </VerticalStackLayout>
